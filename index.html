@@ -1061,8 +1061,9 @@ function dinOrc(){
 
 /* ---------- Patrimônio ---------- */
 function vPatrimonio(){
+  if (UI.pat === 'reco' || UI.pat === 'sim'){ UI.tab = 'investir'; UI.inv = UI.pat === 'reco' ? 'onde' : 'oferta'; UI.pat = 'inv'; return vInvestir(); }
   const P = patrimonio();
-  const seg = `<div class="seg subnav">${[['inv','Investimentos'],['moeda','Dólar e euro'],['evol','Evolução'],['cart','Carteira'],['reco','Onde investir'],['sim','Simulador'],['metas','Metas'],['dividas','Dívidas']].map(([k,l])=>`<button class="${UI.pat===k?'on':''}" data-pat="${k}">${l}</button>`).join('')}</div>`;
+  const seg = `<div class="seg subnav">${[['inv','Investimentos'],['moeda','Dólar e euro'],['evol','Evolução'],['cart','Carteira'],['metas','Metas'],['dividas','Dívidas']].map(([k,l])=>`<button class="${UI.pat===k?'on':''}" data-pat="${k}">${l}</button>`).join('')}</div>`;
   const body = {inv:patInv, moeda:vMoeda, evol:patEvol, cart:patCart, reco:patReco, sim:simulator, metas:patMetas, dividas:patDividas}[UI.pat]();
   return `${head('Patrimônio', `Líquido <b class="money" style="color:var(--ink)">${brl(P.liquido)}</b>`)}${seg}${body}`;
 }
@@ -1692,10 +1693,10 @@ function countdown(tr){
 function vViagens(){
   if (UI.tripId && get(UI.tripId)) return vTrip(get(UI.tripId));
   if (UI.orcId && get(UI.orcId)) return vOrc(get(UI.orcId));
-  const vseg = `<div class="seg subnav">${[['viagens','Viagens'],['comp','Comparativo'],['orc','Orçamentos'],['precos','Monitor de preços'],['moeda','Moeda'],['docs','Documentos']].map(([k,l]) => `<button class="${UI.vtab===k?'on':''}" data-vtab="${k}">${l}</button>`).join('')}</div>`;
+  const vseg = `<div class="seg subnav">${[['viagens','Viagens'],['comp','Comparativo'],['orc','Orçamentos'],['precos','Monitor de preços'],['docs','Documentos']].map(([k,l]) => `<button class="${UI.vtab===k?'on':''}" data-vtab="${k}">${l}</button>`).join('')}</div>`;
   if (UI.vtab === 'orc') return `${head('Viagens', 'Orçamentos com cenários')}${vseg}${vOrcList()}`;
   if (UI.vtab === 'precos') return `${head('Viagens', 'Monitor de preços')}${vseg}${vPrecos()}`;
-  if (UI.vtab === 'moeda') return `${head('Viagens', 'Moeda estrangeira e câmbio médio')}${vseg}${vMoeda()}`;
+  if (UI.vtab === 'moeda'){ UI.tab = 'patrimonio'; UI.pat = 'moeda'; UI.vtab = 'viagens'; return vPatrimonio(); }
   if (UI.vtab === 'docs') return `${head('Viagens', 'Documentos e prazos')}${vseg}${vDocs()}`;
   if (UI.vtab === 'comp') return `${head('Viagens', 'Comparativo de custos')}${vseg}${vTripComp()}`;
   const trips = all('trip').sort((a,b)=> (a.ida||'9') < (b.ida||'9') ? -1 : 1);
@@ -3548,10 +3549,10 @@ const SIDE = [
   {tab:'inicio', label:'Início', icon:'home'},
   {tab:'dinheiro', label:'Dinheiro', icon:'wallet', key:'din', subs:[['lanc','Lançamentos'],['caixa','Fluxo de caixa'],['apagar','A pagar'],['contas','Contas'],['cartoes','Cartões'],['parc','Parcelas ativas'],['div','Divididos'],['assin','Fixos e assinaturas'],['orc','Orçamento'],['conc','Conciliação']]},
   {tab:'planejar', label:'Planejar', icon:'chart', key:'plan', subs:PLAN_TABS},
-  {tab:'patrimonio', label:'Patrimônio', icon:'pie', key:'pat', subs:[['inv','Investimentos'],['moeda','Dólar e euro'],['evol','Evolução'],['cart','Carteira'],['reco','Onde investir'],['sim','Simulador'],['metas','Metas'],['dividas','Dívidas']]},
-  {tab:'investir', label:'Investir', icon:'trend', key:'inv', subs:[['hoje','Hoje'],['curso','Curso'],['oferta','Analisar oferta'],['acoes','Ações'],['fii','FIIs'],['div','Dividendos'],['cripto','Cripto'],['ferr','Ferramentas'],['fontes','Fontes']]},
+  {tab:'patrimonio', label:'Patrimônio', icon:'pie', key:'pat', subs:[['inv','Investimentos'],['moeda','Dólar e euro'],['evol','Evolução'],['cart','Carteira'],['metas','Metas'],['dividas','Dívidas']]},
+  {tab:'investir', label:'Investir', icon:'trend', key:'inv', subs:[['hoje','Hoje'],['curso','Curso'],['onde','Onde investir'],['oferta','Simular'],['acoes','Ações'],['fii','FIIs'],['div','Dividendos'],['cripto','Cripto'],['ferr','Ferramentas'],['fontes','Fontes']]},
   {tab:'pontos', label:'Milhas', icon:'star', key:'mil', subs:[['carteira','Carteira'],['mov','Movimentos'],['camp','Bônus'],['emis','Emissões'],['metas','Metas'],['vendas','Vendas'],['clubes','Clubes'],['cpf','Beneficiários'],['calc','Simular']]},
-  {tab:'viagens', label:'Viagens', icon:'plane', key:'vtab', subs:[['viagens','Viagens'],['comp','Comparativo'],['orc','Orçamentos'],['precos','Monitor de preços'],['moeda','Moeda estrangeira'],['docs','Documentos']]},
+  {tab:'viagens', label:'Viagens', icon:'plane', key:'vtab', subs:[['viagens','Viagens'],['comp','Comparativo'],['orc','Orçamentos'],['precos','Monitor de preços'],['docs','Documentos']]},
 ];
 function sideNav(){
   return `<div class="side-brand"><span class="appicon">${ic('wallet')}</span><span>Caderneta</span></div>` + SIDE.map(g => {
@@ -3994,7 +3995,7 @@ function patCart(){
   const ap = +CART_AP || 0, novoTot = tot + ap, gaps = Object.keys(CLS).map(k => ({k, gap: Math.max(0, novoTot * (alvo[k] || 0) / 100 - (by[k] || 0))})), gsum = gaps.reduce((a, x) => a + x.gap, 0);
   const dist = gaps.filter(x => x.gap > 0).map(x => ({...x, v: gsum ? ap * x.gap / gsum : 0})).filter(x => x.v >= 1);
   if (!invs.length) return `<section class="card">${emptyBox('pie','indigo','Cadastre seus investimentos para ver a carteira por classe, a rentabilidade comparada com o CDI e quanto aportar em cada classe.', '<button class="btn pri sm" data-act="add-inv">Adicionar investimento</button>')}</section>`;
-  return `<div class="kpis kpis4">${kpi('pie','indigo','Carteira', brl0(tot), `${invs.length} aplicação(ões)`)}${kpi('trend','green','Rentabilidade estimada', pct(Math.round(wy * 100) / 100) + '<span class="cents"> a.a.</span>', 'bruta, renda fixa')}${kpi('percent','blue','Equivale a', s.cdi ? pct(Math.round(wy / s.cdi * 1000) / 10) : '—', 'do CDI')}${kpi('gauge','orange','Perfil', PERFIS[s.perfil]?.[0] || 'não definido', s.perfil ? 'alocação-alvo aplicada' : 'responda o questionário', 'patrimonio:reco', 'txt')}</div>
+  return `<div class="kpis kpis4">${kpi('pie','indigo','Carteira', brl0(tot), `${invs.length} aplicação(ões)`)}${kpi('trend','green','Rentabilidade estimada', pct(Math.round(wy * 100) / 100) + '<span class="cents"> a.a.</span>', 'bruta, renda fixa')}${kpi('percent','blue','Equivale a', s.cdi ? pct(Math.round(wy / s.cdi * 1000) / 10) : '—', 'do CDI')}${kpi('gauge','orange','Perfil', PERFIS[s.perfil]?.[0] || 'não definido', s.perfil ? 'alocação-alvo aplicada' : 'responda o questionário', 'investir:onde', 'txt')}</div>
     <div class="dash"><div class="col">
       <section class="card"><div class="card-head"><h3>Atual × alvo</h3><button class="link" data-act="edit-aloc">${ic('edit')}Alvo</button></div>
         <div class="stacked">${Object.keys(CLS).filter(k => by[k]).map(k => `<i style="width:${by[k] / tot * 100}%;background:var(${CLS[k][1]})" title="${CLS[k][0]}"></i>`).join('')}</div>
@@ -4736,7 +4737,6 @@ function render(){
 function fabAction(){
   if (UI.tab === 'dinheiro'){ if (UI.din === 'contas') return formConta(); if (UI.din === 'cartoes') return formCartao(); if (UI.din === 'orc') return formBud(); return formTx(); }
   if (UI.tab === 'planejar') return formTx();
-  if (UI.tab === 'patrimonio' && UI.pat === 'reco') return formOfertas();
   if (UI.tab === 'patrimonio' && UI.pat === 'moeda') return formFx();
   if (UI.tab === 'patrimonio'){ if (UI.pat === 'metas') return formMeta(); if (UI.pat === 'dividas') return formDivida(); return formInv(); }
   if (UI.tab === 'pontos' && UI.mil === 'metas') return formMgoal();
@@ -4945,6 +4945,8 @@ tr.iv-me td:first-child{padding-left:8px;border-radius:10px 0 0 10px} tr.iv-me t
 .card-head h3 .ic{width:19px;height:19px;display:inline-block;vertical-align:-4px;margin-right:2px;color:var(--muted)}
 table.iv-agenda td:first-child{white-space:nowrap;padding-right:12px;font-weight:600}
 table.iv-agenda td:last-child{white-space:normal;text-align:left;font-weight:400}
+.iv-sec{padding:10px 2px 0}
+.iv-sec h2{margin:0;font:700 22px/1.2 var(--f-d);letter-spacing:-.02em}
 </style>
 <script>
 /* ===================== INVESTIR · CONTEÚDO DO CURSO ===================== */
@@ -4989,7 +4991,7 @@ const CURSO = [
   real:'O <b>prazo</b> do objetivo define o tipo de investimento. Dinheiro de curto prazo precisa de segurança. Dinheiro de longo prazo aguenta mais oscilação em troca de mais retorno.',
   regra:['Até 1 ano (ex.: a viagem anual): renda fixa pós-fixada, como Tesouro Selic, CDB com liquidez ou LCI/LCA que vence antes da data.','De 1 a 5 anos: renda fixa com vencimento perto da data, prefixados ou IPCA+ curtos.','Mais de 5 anos (ex.: aposentadoria): pode ter Tesouro IPCA+, FIIs, ações e ETFs, porque dá tempo de recuperar as quedas.','O seu <b>perfil</b> (conservador, moderado ou arrojado) diz quanto sobe-e-desce você aguenta sem perder o sono.'],
   cuidado:'Nunca coloque em ações ou cripto um dinheiro que você vai precisar em menos de 2 anos.',
-  onde:'Faça o teste de perfil em Ferramentas e crie suas metas em Patrimônio > Metas.',
+  onde:'Faça o teste de perfil em Investir > Onde investir e crie suas metas em Patrimônio > Metas.',
   quiz:[{q:'O dinheiro da viagem do ano que vem deve ir para onde?', o:['Ações de crescimento','Renda fixa segura que vence antes da viagem','Criptomoedas novas'], c:1, e:'Prazo curto pede segurança. Se a bolsa cair um mês antes da viagem, não dá para esperar recuperar.'}]}
 ]},
 {id:'m2', t:'Emprestar para o banco e o governo', sub:'Renda fixa: CDB, LCI, LCA, Tesouro, IR, FGC', icon:'bank', hue:'blue', aulas:[
@@ -5223,7 +5225,7 @@ const CURSO = [
   real:'Separe o patrimônio em "potes": <b>reserva de emergência</b>, <b>objetivos de curto prazo</b> (como a viagem anual) e <b>independência financeira</b> (aposentadoria). Cada pote tem prazo, risco e investimentos próprios.',
   regra:['Pote 1, reserva: de 6 a 12 meses de gastos em Tesouro Selic ou CDB com liquidez diária.','Pote 2, viagem do ano: renda fixa que vence antes da data. Aporte mensal fixo.','Pote 3, aposentadoria: mistura de Tesouro IPCA+, FIIs, ações e ETFs (Brasil e exterior), conforme o seu perfil.','Revise os potes uma vez por ano ou quando a vida mudar.'],
   cuidado:'Misturar os potes leva a usar a reserva para a viagem ou a vender ações em queda para pagar contas.',
-  onde:'Crie cada pote em Patrimônio > Metas, e veja a sugestão por prazo em Patrimônio > Onde investir.',
+  onde:'Crie cada pote em Patrimônio > Metas, e veja a sugestão por prazo em Investir > Onde investir.',
   quiz:[{q:'Para que serve separar o dinheiro em potes?', o:['Para cada objetivo ter o investimento certo para o seu prazo','Para pagar menos imposto','Para não precisar investir'], c:0, e:'Cada objetivo tem um prazo, e o prazo define o investimento adequado.'}]},
  {id:'m8a3', t:'Aportes mensais e preço médio', min:4,
   hist:'Se você compra uma fruta por semana, umas semanas paga caro, outras barato. No fim, o preço médio fica razoável e você nunca ficou sem fruta.',
@@ -5358,7 +5360,7 @@ Object.assign(IC, {
   left:'<path d="M15 6l-6 6 6 6"/>',
   ext:'<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'
 });
-const IV_TABS = [['hoje','Hoje'],['curso','Curso'],['oferta','Analisar oferta'],['acoes','Ações'],['fii','FIIs'],['div','Dividendos'],['cripto','Cripto'],['ferr','Ferramentas'],['fontes','Fontes']];
+const IV_TABS = [['hoje','Hoje'],['curso','Curso'],['onde','Onde investir'],['oferta','Simular'],['acoes','Ações'],['fii','FIIs'],['div','Dividendos'],['cripto','Cripto'],['ferr','Ferramentas'],['fontes','Fontes']];
 const IVS = {
   aula:null, mod:null, insOff:0, quiz:{},
   of:{tipo:'cdb', taxa:110, dias:730, valor:10000, liq:'venc', banco:'', porte:'medio'},
@@ -5390,24 +5392,17 @@ const ivLink = (txt, url) => url ? `<a class="link" href="${esc(url)}" target="_
 function vInvestir(){
   if (!IV_TABS.some(([k]) => k === UI.inv)) UI.inv = 'hoje';
   const seg = `<div class="seg subnav">${IV_TABS.map(([k, l]) => `<button class="${UI.inv === k ? 'on' : ''}" data-inv="${k}">${l}</button>`).join('')}</div>`;
-  const body = {hoje:ivHoje, curso:ivCurso, oferta:ivOferta, acoes:ivAcoes, fii:ivFii, div:ivDiv, cripto:ivCripto, ferr:ivFerr, fontes:ivFontes}[UI.inv]();
+  const body = {hoje:ivHoje, curso:ivCurso, onde:ivOnde, oferta:ivOferta, acoes:ivAcoes, fii:ivFii, div:ivDiv, cripto:ivCripto, ferr:ivFerr, fontes:ivFontes}[UI.inv]();
   return `${head('Investir', 'Aprender, analisar e decidir com calma')}${seg}${body}`;
 }
 
 /* ---------- Hoje ---------- */
 function ivDayIdx(){ const d = new Date(), s = new Date(d.getFullYear(), 0, 0); return Math.floor((d - s) / 864e5); }
 function ivPessoal(){
-  const s = settings(), out = [], invs = typeof invAtivos === 'function' ? invAtivos() : [], t = today();
+  const s = settings(), out = [];
   if (Math.abs((+s.cdi || 0) - IV_REF.cdi) > 0.3) out.push(['alert', 'orange', 'Atualize o CDI', `Nos Ajustes o CDI está em ${pct(s.cdi)}. Em ${IV_REF.data}, a Selic está em ${pct(IV_REF.selic)} (CDI perto de ${pct(IV_REF.cdi)}). Com o número certo, todas as contas ficam certas.`, `<button class="btn sm" data-act="settings">${ic('gear')}Abrir Ajustes</button>`]);
-  if (invs.length){
-    const by = {}; let tot = 0, cdiTot = 0;
-    invs.forEach(i => { const r = CALC.evaluate(i, s, t); tot += r.liq; if (i.idx === 'cdi' || i.idx === 'selic') cdiTot += r.liq; if (FGC_TYPES.includes(i.tipo) && i.inst) by[i.inst] = (by[i.inst] || 0) + r.bruto; });
-    const acima = Object.entries(by).filter(([, v]) => v > 250000);
-    if (acima.length) out.push(['shield', 'red', 'Acima do limite do FGC', `${acima.map(([k, v]) => `${esc(k)}: ${brl0(v)}`).join(' · ')}. O FGC cobre até R$ 250 mil por CPF por instituição. O que passar disso fica no risco do banco.`, `<button class="btn sm" data-ivaula="m2a6">${ic('grad')}Aula sobre o FGC</button>`]);
-    if (tot > 50000 && cdiTot / tot > 0.9) out.push(['pie', 'purple', `${Math.round(cdiTot / tot * 100)}% do patrimônio atrelado ao CDI`, 'É seguro e líquido hoje, mas se os juros caírem, tudo rende menos ao mesmo tempo. Para a aposentadoria, vale estudar Tesouro IPCA+, FIIs e ações aos poucos, depois da reserva pronta.', `<button class="btn sm" data-ivaula="m8a1">${ic('grad')}Diversificação</button> <button class="btn sm" data-goto="patrimonio:cart">${ic('pie')}Ver carteira</button>`]);
-  }
   const metas = all('meta');
-  if (!metas.some(m => /reserva|emerg/i.test(m.nome || ''))) out.push(['umbrella', 'blue', 'Separe a reserva de emergência', 'Antes de renda variável, guarde de 6 a 12 meses de gastos em liquidez diária. Crie a meta para acompanhar.', `<button class="btn sm" data-act="meta-reserva">${ic('shield')}Criar meta da reserva</button>`]);
+  if (!metas.some(m => /reserva|emerg/i.test(m.nome || ''))) out.push(['umbrella', 'blue', 'Separe a reserva de emergência', 'Antes de renda variável, guarde de 6 a 12 meses de gastos em liquidez diária. Crie a meta para acompanhar.', `<button class="btn sm" data-inv="ferr">${ic('umbrella')}Calcular minha reserva</button>`]);
   out.push(['chart', 'teal', `Selic em ${pct(IV_REF.selic)} (${IV_REF.data})`, 'Com juros altos, os pós-fixados (Tesouro Selic, CDB % do CDI) pagam bem no curto prazo. Para o longo prazo, prefixados e IPCA+ permitem travar taxas altas por anos, aceitando a oscilação até o vencimento.', `<button class="btn sm" data-ivaula="m2a1">${ic('grad')}Selic e CDI</button>`]);
   return out;
 }
@@ -5415,11 +5410,11 @@ function ivHoje(){
   const i = ((ivDayIdx() + IVS.insOff) % INSIGHTS.length + INSIGHTS.length) % INSIGHTS.length, [it, itx, ia] = INSIGHTS[i];
   const aulas = ivAulas(), done = ivDone(), nd = aulas.filter(a => done[a.id]).length, prox = aulas.find(a => !done[a.id]);
   const pess = ivPessoal();
-  const atal = [['oferta', 'scale', 'blue', 'Analisar oferta', 'CDB, LCI, Tesouro'], ['acoes', 'trend', 'indigo', 'Checklist de ação', 'Posso comprar?'], ['fii', 'home', 'teal', 'Checklist de FII', 'Vale a pena?'], ['div', 'gift', 'orange', 'Dividendos', 'Renda passiva'], ['cripto', 'bolt', 'yellow', 'Cripto', 'Simular queda'], ['ferr', 'tool', 'purple', 'Ferramentas', 'Reserva, golpe, diário']];
+  const atal = [['oferta', 'scale', 'blue', 'Simular', 'Oferta, comparar, aportes'], ['acoes', 'trend', 'indigo', 'Checklist de ação', 'Posso comprar?'], ['fii', 'home', 'teal', 'Checklist de FII', 'Vale a pena?'], ['div', 'gift', 'orange', 'Dividendos', 'Renda passiva'], ['cripto', 'bolt', 'yellow', 'Cripto', 'Simular queda'], ['ferr', 'tool', 'purple', 'Ferramentas', 'Reserva, golpe, diário']];
   return `<div class="dash"><div class="col">
-    <section class="card iv-ins"><div class="card-head"><span class="label">${ic('bulb')} Insight do dia · ${fmtD(today())}</span></div>
+    <section class="card iv-ins"><div class="card-head"><span class="label">${ic('bulb')} Dica do dia · ${fmtD(today())}</span></div>
       <h3 style="margin:4px 0 6px;font-size:19px">${esc(it)}</h3><p style="margin:0;line-height:1.5">${esc(itx)}</p>
-      <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-ivaula="${ia}">${ic('grad')}Ler a aula</button><button class="btn sm" data-ivact="ins-prev" aria-label="Insight anterior">${ic('left')}</button><button class="btn sm" data-ivact="ins-next">Outro insight${ic('chevron')}</button></div></section>
+      <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-ivaula="${ia}">${ic('grad')}Ler a aula</button><button class="btn sm" data-ivact="ins-prev" aria-label="Dica anterior">${ic('left')}</button><button class="btn sm" data-ivact="ins-next">Outra dica${ic('chevron')}</button></div></section>
     <section class="card"><div class="card-head"><h3>Escolinha do investidor</h3><button class="link" data-inv="curso">Ver curso${ic('chevron')}</button></div>
       <div class="between small"><span>${nd} de ${aulas.length} aulas concluídas</span><b>${Math.round(nd / aulas.length * 100)}%</b></div>
       <div class="iv-bar" style="margin:8px 0 12px"><i style="width:${nd / aulas.length * 100}%"></i></div>
@@ -5427,7 +5422,7 @@ function ivHoje(){
     <section class="card"><div class="card-head"><h3>Atalhos</h3></div><div class="iv-grid">${atal.map(([k, icn, h, t, m]) => `<button class="iv-tile" data-inv="${k}">${tile(icn, h)}<span><b>${t}</b><span class="small muted">${m}</span></span></button>`).join('')}</div></section>
   </div><div class="col">
     <section class="card"><div class="card-head"><h3>Para você</h3></div><div class="list">${pess.map(([icn, h, t, txt, btns]) => `<div class="item" style="align-items:flex-start">${tile(icn, h)}<div class="main"><div class="t">${t}</div><div class="m" style="line-height:1.45">${txt}</div><div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">${btns}</div></div></div>`).join('')}</div>
-      <p class="foot">Gerado a partir dos seus investimentos e metas cadastrados na Caderneta. Educativo, não é recomendação individual.</p></section>
+      <p class="foot">Alertas de FGC, concentração e carteira ficam em Patrimônio, junto dos seus investimentos. Educativo, não é recomendação individual.</p></section>
   </div></div>`;
 }
 
@@ -5467,7 +5462,38 @@ function ivAula(){
   </div></div>`;
 }
 
-/* ---------- Analisar oferta + comparador de renda fixa ---------- */
+/* ---------- Onde investir (veio de Patrimônio): perfil + sugestão por meta ---------- */
+function ivOnde(){
+  const s = settings(), t = today(), metas = all('meta').filter(g => g.status !== 'concluida');
+  const alvo = s.aloc || (s.perfil ? PERFIS[s.perfil][1] : null);
+  return `${ivBanner()}<div class="dash"><div class="col">
+    <section class="card"><div class="card-head"><h3>Seu perfil</h3><button class="link" data-act="perfil">${s.perfil ? 'Refazer' : 'Descobrir'}${ic('chevron')}</button></div>${s.perfil ? `<div class="big" style="font-size:28px">${PERFIS[s.perfil][0]}</div>` : '<p class="small muted" style="margin:4px 0 8px">Responda 4 perguntas para a Caderneta sugerir a divisão da carteira.</p><button class="btn pri sm" data-act="perfil">Responder agora</button>'}
+      ${alvo ? `<div class="label" style="margin-top:10px">Divisão-alvo da carteira</div><div class="stacked" style="margin-top:6px">${Object.keys(CLS).filter(k => alvo[k]).map(k => `<i style="width:${alvo[k]}%;background:var(${CLS[k][1]})" title="${CLS[k][0]}"></i>`).join('')}</div><div class="actions" style="gap:4px 12px;margin-top:6px">${Object.keys(CLS).filter(k => alvo[k]).map(k => `<span class="legend small"><i style="background:var(${CLS[k][1]})"></i>${CLS[k][0]} ${alvo[k]}%</span>`).join('')}</div>` : ''}
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-goto="patrimonio:cart">${ic('pie')}Carteira atual × alvo</button><button class="btn sm" data-act="edit-aloc">${ic('edit')}Ajustar alvo</button></div></section>
+    <section class="card"><div class="card-head"><h3>Como funciona</h3></div><p class="small" style="margin:0;line-height:1.5">Para cada meta, a Caderneta olha o <b>prazo</b> e o seu <b>perfil</b> e indica o tipo de investimento adequado. Prazo curto pede segurança e liquidez; prazo longo aceita oscilação em troca de mais retorno.</p>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-ivaula="m1a6">${ic('grad')}Aula sobre prazos</button><button class="btn sm" data-inv="oferta">${ic('scale')}Simular uma oferta</button></div></section>
+  </div><div class="col">
+    ${metas.length ? metas.map(g => { const meses = g.prazo ? Math.max(1, monthsBetween(ym(t), ym(g.prazo))) : 60, R = recoFor(meses, g.nome, s.perfil), falta = Math.max(0, (+g.alvo || 0) - (+g.acumulado || 0));
+      return `<section class="card"><div class="card-head"><div style="min-width:0"><h3>${esc(g.nome)}</h3><span class="label">${g.prazo ? `prazo ${fmtD(g.prazo)} · ${meses} meses` : 'sem prazo'} · faltam ${brl0(falta)}${g.prazo ? ` · ${brl0(falta / meses)}/mês` : ''}</span></div></div>
+        <div class="callout"><b>${R.titulo}</b><ul style="margin:6px 0 0;padding-left:18px">${R.itens.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+        <p class="small" style="margin:8px 0 0"><b>Por quê:</b> ${esc(R.porque)}</p><p class="small" style="margin:6px 0 0"><b>Onde:</b> ${esc(R.onde)}</p></section>`; }).join('')
+      : `<section class="card">${emptyBox('target', 'blue', 'Crie metas com valor e prazo (reserva, viagem, aposentadoria). Para cada uma, a Caderneta indica o tipo de investimento adequado ao prazo e ao seu perfil.', '<button class="btn pri sm" data-act="add-meta">Criar meta</button>')}</section>`}
+  </div></div>`;
+}
+
+/* ---------- Agenda do IR: agora mora em Planejar > Imposto de Renda ---------- */
+if (typeof vIR === 'function'){
+  const _vIR = vIR;
+  vIR = function(){ return _vIR() + `<section class="card"><div class="card-head"><h3>Agenda do Imposto de Renda</h3><span class="label">regras de ${IV_REF.data}</span></div><table class="mini iv-agenda">
+      <tr><td>Todo mês</td><td>DARF até o último dia útil do mês seguinte a vendas com lucro: ações (vendas acima de R$ 20 mil), FIIs, ETFs e cripto (vendas acima de R$ 35 mil)</td></tr>
+      <tr><td>Fev</td><td>Bancos e corretoras liberam os informes de rendimentos</td></tr>
+      <tr><td>Mar a mai</td><td>Declaração anual (o prazo costuma terminar no fim de maio). Use a pré-preenchida</td></tr>
+      <tr><td>Mai e nov</td><td>Come-cotas dos fundos de renda fixa e multimercado</td></tr>
+      <tr><td>Dez</td><td>Aporte no PGBL (se fizer a declaração completa) e revisão da carteira</td></tr></table>
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-ivaula="m2a5">${ic('grad')}Aula: IR na renda fixa</button><button class="btn sm" data-ivaula="m5a6">${ic('grad')}Aula: IR nas ações</button><button class="btn sm" data-ivaula="m7a5">${ic('grad')}Aula: IR nas criptos</button></div></section>`; };
+}
+
+/* ---------- Simular: analisar oferta + comparador de renda fixa + aportes ---------- */
 const OF_T = {
   cdb:['CDB / RDB pós (% do CDI)','cdi',false,'fgc','%  do CDI'], cdbpre:['CDB prefixado','pre',false,'fgc','% ao ano'], cdbipca:['CDB IPCA+','ipca',false,'fgc','IPCA + % a.a.'],
   lci:['LCI / LCA pós (% do CDI)','cdi',true,'fgc','% do CDI'], lcipre:['LCI / LCA prefixada','pre',true,'fgc','% ao ano'],
@@ -5521,8 +5547,8 @@ function ivOferta(){
       ${ivInp('of', 'liq', 'Quando posso sacar?', {opts:[['venc', 'Só no vencimento'], ['diaria', 'Liquidez diária']]})}
       ${gar === 'fgc' ? ivInp('of', 'banco', 'Já tenho neste banco (R$)', {hint:'Para conferir o limite do FGC'}) : ''}
       ${['cdb', 'cdbpre', 'cdbipca', 'lci', 'lcipre'].includes(o.tipo) ? ivInp('of', 'porte', 'Porte do banco', {opts:[['grande', 'Grande (Itaú, BB, Caixa...)'], ['medio', 'Médio'], ['pequeno', 'Pequeno / pouco conhecido']]}) : ''}
-    </div><p class="foot">Cálculo com CDI de ${pct(s.cdi)} e IPCA de ${pct(s.ipca)} ao ano (mude em Ajustes). Ainda dá para comparar até 3 ofertas lado a lado em Patrimônio > Onde investir.</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="cmp-ofertas">${ic('compare')}Comparar 3 ofertas</button>${ivLink('Taxas do Tesouro hoje', 'https://www.tesourodireto.com.br')}</div></section>
+    </div><p class="foot">Cálculo com CDI de ${pct(s.cdi)} e IPCA de ${pct(s.ipca)} ao ano (mude em Ajustes).</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="cmp-ofertas">${ic('compare')}Comparar 3 ofertas</button><button class="btn sm" data-ivact="of-save">${ic('plus')}Salvar como investimento</button>${ivLink('Taxas do Tesouro hoje', 'https://www.tesourodireto.com.br')}</div></section>
   </div><div class="col">
     ${ivVerdict(c, vt, vx)}
     <section class="card hero"><div class="card-head"><span class="label">Você recebe no fim · ${fmtD(addDays(today(), dias))}</span></div><div class="big">${money(r.liq)}</div>
@@ -5531,7 +5557,8 @@ function ivOferta(){
     <section class="card"><div class="card-head"><h3>Comparador de renda fixa</h3><span class="label">${brl0(valor)} · ${dias} dias</span></div>
       <table class="mini">${cmp.map((x, i) => `<tr${x.me ? ' class="iv-me"' : ''}><td><b>${i + 1}. ${esc(x.n)}</b><div class="small muted">${ivPct(x.aa, 2)} a.a. líquido · imposto ${brl0(x.ir)}</div></td><td>${brl(x.liq)}<div class="small ${x.gan >= 0 ? 'pos' : 'neg'}">${x.gan >= 0 ? '+' : ''}${brl0(x.gan)}</div></td></tr>`).join('')}</table>
       <p class="foot">Todos no mesmo valor e prazo, já descontados IR e IOF. Tesouro Selic considerado com ágio de 0,05% a.a. (a custódia da B3 não entra na conta).</p></section>
-  </div></div>`;
+  </div></div>
+  <div class="iv-sec"><h2>Juntar dinheiro todo mês</h2><p class="small muted" style="margin:2px 0 0">Projeção com valor inicial, aporte mensal, inflação e IR.</p></div>${typeof sim2Html === 'function' ? sim2Html() : ''}`;
 }
 
 /* ---------- Checklist de ações ---------- */
@@ -5694,7 +5721,6 @@ function ivFerr(){
   const q = (IVS.dic.q || '').trim().toLowerCase(), dic = DIC.filter(([k, v]) => !q || (k + ' ' + v).toLowerCase().includes(q));
   const dia = (ivDoc().diario || []).slice().sort((a, b) => (b.data || '') < (a.data || '') ? -1 : 1);
   return `<div class="dash"><div class="col">
-    <section class="card"><div class="card-head"><h3>${ic('target')} Teste de perfil</h3></div>${s.perfil ? `<div class="big" style="font-size:28px">${PERFIS[s.perfil][0]}</div><p class="small muted" style="margin:4px 0 8px">Sugestão de divisão: ${Object.entries(PERFIS[s.perfil][1]).filter(([, v]) => v).map(([k, v]) => `${CLS[k][0]} ${v}%`).join(' · ')}</p>` : '<p class="small muted" style="margin:0 0 8px">4 perguntas para descobrir quanto sobe-e-desce você aguenta.</p>'}<button class="btn sm ${s.perfil ? '' : 'pri'}" data-act="perfil">${s.perfil ? 'Refazer o teste' : 'Fazer o teste'}</button></section>
     <section class="card"><div class="card-head"><h3>${ic('umbrella')} Calculadora da reserva</h3></div><div class="form">
       ${ivInp('rs', 'gasto', 'Gasto mensal (R$)', {ph:String(gasto), hint:despM > 0 ? `Média dos últimos 3 meses na Caderneta: ${brl0(despM)}` : ''})}
       ${ivInp('rs', 'sit', 'Sua situação', {opts:[['servidor', 'Servidor público (renda muito estável)'], ['clt', 'CLT (carteira assinada)'], ['filhos', 'CLT com dependentes'], ['variavel', 'Autônomo / renda variável']]})}
@@ -5714,15 +5740,6 @@ function ivFerr(){
       <input id="iv-dic-q" class="inp" type="search" placeholder="Buscar: P/VP, come-cotas, FGC" value="${esc(IVS.dic.q)}">
       <div class="list" style="margin-top:6px">${(q ? dic : dic.slice(0, 8)).map(([k, v]) => `<div class="item" style="padding:9px 0"><div class="main"><div class="t" style="font-size:14.5px">${esc(k)}</div><div class="m">${esc(v)}</div></div></div>`).join('') || '<p class="small muted">Nenhum termo encontrado.</p>'}</div>
       ${!q ? `<p class="foot">Mostrando 8 de ${DIC.length}. Busque para ver os outros.</p>` : ''}</section>
-    <section class="card"><div class="card-head"><h3>${ic('calendar')} Agenda do Imposto de Renda</h3></div><table class="mini iv-agenda">
-      <tr><td>Todo mês</td><td>DARF até o último dia útil do mês seguinte a vendas com lucro: ações (vendas acima de R$ 20 mil), FIIs, ETFs e cripto (vendas acima de R$ 35 mil)</td></tr>
-      <tr><td>Fev</td><td>Bancos e corretoras liberam os informes de rendimentos</td></tr>
-      <tr><td>Mar a mai</td><td>Declaração anual (o prazo costuma terminar no fim de maio). Use a pré-preenchida</td></tr>
-      <tr><td>Mai e nov</td><td>Come-cotas dos fundos de renda fixa e multimercado</td></tr>
-      <tr><td>Dez</td><td>Fazer aporte no PGBL (se fizer a declaração completa) e revisar a carteira</td></tr></table>
-      <button class="btn sm" style="margin-top:8px" data-goto="planejar:ir">${ic('receipt')}Ver o IR na Caderneta</button></section>
-    <section class="card"><div class="card-head"><h3>${ic('target')} Metas por objetivo</h3></div><p class="small muted" style="margin:0 0 10px">Um pote para cada objetivo: reserva, viagem anual e aposentadoria.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-goto="patrimonio:metas">${ic('target')}Minhas metas</button><button class="btn sm" data-goto="planejar:apos">${ic('chart')}Aposentadoria</button><button class="btn sm" data-goto="patrimonio:reco">${ic('bulb')}Onde investir</button></div></section>
   </div></div>`;
 }
 function ivDiaForm(x){
@@ -5772,6 +5789,8 @@ document.addEventListener('click', e => {
   else if (act === 'ac-clear'){ Object.keys(IVS.ac).forEach(k => IVS.ac[k] = k === 'banco' ? false : ''); render(); }
   else if (act === 'fii-clear'){ Object.keys(IVS.fii).forEach(k => IVS.fii[k] = k === 'tipo' ? 'tijolo' : ''); render(); }
   else if (act === 'dia-new') ivDiaForm(null);
+  else if (act === 'of-save'){ const o = IVS.of, T = OF_T[o.tipo] || OF_T.cdb, tp = {cdb:'CDB', cdbpre:'CDB', cdbipca:'CDB', lci:'LCI', lcipre:'LCI', selic:'Tesouro Selic', tpre:'Tesouro Prefixado', tipca:'Tesouro IPCA+', poup:'Poupança'}[o.tipo] || 'Outro';
+    formInv({tipo:tp, idx:T[1], taxa:+o.taxa || 0, aplicado:+o.valor || 0, isento:T[2], inicio:today(), venc:T[1] === 'poup' ? '' : addDays(today(), +o.dias || 0)}); }
 });
 let ivT;
 const ivOnInput = e => {
