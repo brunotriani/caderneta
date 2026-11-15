@@ -1,17 +1,6 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Caderneta: finanças, investimentos, milhas e viagens. Seus dados ficam só nos seus aparelhos.">
-<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<meta name="apple-mobile-web-app-title" content="Caderneta">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" type="image/png" href="icon-192.png">
-<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Caderneta Finanças &amp; Milhas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
@@ -322,8 +311,7 @@ details.card>summary{list-style:none}
   #print{display:block!important}
 }
 </style>
-</head>
-<body>
+
 <div class="topbar"><div class="topbar-in">
   <div class="brand"><span class="appicon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="17" height="12" rx="2.5"/><path d="M16 14h2"/></svg></span>Caderneta</div>
   <div class="hdr-actions" id="hdr"></div>
@@ -812,12 +800,13 @@ const kpi = (icon, hue, label, value, capt, go, cls = '') => `<div class="card k
 const emptyBox = (icon, hue, text, btn = '') => `<div class="empty">${tile(icon, hue)}<div>${text}</div>${btn}</div>`;
 
 /* ===================== ESTADO DE TELA ===================== */
-const UI = { tab:'inicio', month: ym(today()), din:'lanc', pat:'inv', mil:'carteira', ttab:'resumo', vtab:'viagens', plan:'insights', irAno:null, calDay:null, conc:null, concBank:'', vcs:'total', orcId:null, cenId:null, tripId:null, horiz:30, q:'', hide: lsGet('caderneta.hide') === '1' };
+const UI = { tab:'inicio', month: ym(today()), din:'lanc', pat:'inv', mil:'carteira', ttab:'resumo', vtab:'viagens', plan:'insights', inv:'hoje', irAno:null, calDay:null, conc:null, concBank:'', vcs:'total', orcId:null, cenId:null, tripId:null, horiz:30, q:'', hide: lsGet('caderneta.hide') === '1' };
 const TABS = [
   {id:'inicio', label:'Início', icon:'home'},
   {id:'dinheiro', label:'Dinheiro', icon:'wallet'},
   {id:'planejar', label:'Planejar', icon:'chart'},
   {id:'patrimonio', label:'Patrimônio', icon:'pie'},
+  {id:'investir', label:'Investir', icon:'trend'},
   {id:'pontos', label:'Milhas', icon:'star'},
   {id:'viagens', label:'Viagens', icon:'plane'},
 ];
@@ -3560,6 +3549,7 @@ const SIDE = [
   {tab:'dinheiro', label:'Dinheiro', icon:'wallet', key:'din', subs:[['lanc','Lançamentos'],['caixa','Fluxo de caixa'],['apagar','A pagar'],['contas','Contas'],['cartoes','Cartões'],['parc','Parcelas ativas'],['div','Divididos'],['assin','Fixos e assinaturas'],['orc','Orçamento'],['conc','Conciliação']]},
   {tab:'planejar', label:'Planejar', icon:'chart', key:'plan', subs:PLAN_TABS},
   {tab:'patrimonio', label:'Patrimônio', icon:'pie', key:'pat', subs:[['inv','Investimentos'],['moeda','Dólar e euro'],['evol','Evolução'],['cart','Carteira'],['reco','Onde investir'],['sim','Simulador'],['metas','Metas'],['dividas','Dívidas']]},
+  {tab:'investir', label:'Investir', icon:'trend', key:'inv', subs:[['hoje','Hoje'],['curso','Curso'],['oferta','Analisar oferta'],['acoes','Ações'],['fii','FIIs'],['div','Dividendos'],['cripto','Cripto'],['ferr','Ferramentas'],['fontes','Fontes']]},
   {tab:'pontos', label:'Milhas', icon:'star', key:'mil', subs:[['carteira','Carteira'],['mov','Movimentos'],['camp','Bônus'],['emis','Emissões'],['metas','Metas'],['vendas','Vendas'],['clubes','Clubes'],['cpf','Beneficiários'],['calc','Simular']]},
   {tab:'viagens', label:'Viagens', icon:'plane', key:'vtab', subs:[['viagens','Viagens'],['comp','Comparativo'],['orc','Orçamentos'],['precos','Monitor de preços'],['moeda','Moeda estrangeira'],['docs','Documentos']]},
 ];
@@ -4735,13 +4725,13 @@ function render(){
   if (S.key && REC_DAY !== today()){ REC_DAY = today(); setTimeout(ensureRec, 400); }
   if (S.key && SNAP_DAY !== today()){ SNAP_DAY = today(); setTimeout(snapNow, 2500); }
   const act = document.activeElement, actId = act?.id, selStart = act?.selectionStart;
-  $('#view').innerHTML = {inicio:vInicio, dinheiro:vDinheiro, planejar:vPlanejar, patrimonio:vPatrimonio, pontos:vPontos, viagens:vViagens}[UI.tab]();
+  $('#view').innerHTML = {inicio:vInicio, dinheiro:vDinheiro, planejar:vPlanejar, patrimonio:vPatrimonio, pontos:vPontos, viagens:vViagens, investir:() => vInvestir()}[UI.tab]();
   if (UI.newVer && !IN_CLAUDE) $('#view').insertAdjacentHTML('afterbegin', `<div class="banner" style="background:color-mix(in srgb,var(--accent) 14%,var(--card));border-color:transparent">${ic('download')}<span style="flex:1"><b>Nova versão disponível</b> (${esc(UI.newVer)}). Seus dados continuam iguais.</span><button class="btn sm pri" data-act="app-update">Atualizar</button></div>`);
   if (S.key && !UPD_LAST) setTimeout(() => checkUpdate(false), 3000);
   if (document.getElementById('tripmap')) drawMap();
   document.querySelectorAll('#view .seg').forEach(sg => { const on = sg.querySelector('.on'); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = on.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2; });
-  if (actId && (actId.startsWith('sim-') || actId.startsWith('calc-') || actId.startsWith('apo-') || actId === 'conc-bank' || actId === 'cart-ap' || actId === 'search' || actId === 'chk-new')){ const el = document.getElementById(actId); if (el){ el.focus(); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch(e){} } }
-  $('#fab').hidden = (UI.tab === 'planejar' && UI.plan === 'apos') || (UI.tab === 'patrimonio' && UI.pat === 'sim') || (UI.tab === 'pontos' && UI.mil === 'calc') || (UI.tab === 'viagens' && !!UI.tripId && (UI.ttab === 'check' || UI.ttab === 'acerto'));
+  if (actId && (actId.startsWith('sim-') || actId.startsWith('calc-') || actId.startsWith('apo-') || actId === 'conc-bank' || actId === 'cart-ap' || actId === 'search' || actId === 'chk-new' || actId.startsWith('iv-'))){ const el = document.getElementById(actId); if (el){ el.focus(); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch(e){} } }
+  $('#fab').hidden = UI.tab === 'investir' || (UI.tab === 'planejar' && UI.plan === 'apos') || (UI.tab === 'patrimonio' && UI.pat === 'sim') || (UI.tab === 'pontos' && UI.mil === 'calc') || (UI.tab === 'viagens' && !!UI.tripId && (UI.ttab === 'check' || UI.ttab === 'acerto'));
 }
 function fabAction(){
   if (UI.tab === 'dinheiro'){ if (UI.din === 'contas') return formConta(); if (UI.din === 'cartoes') return formCartao(); if (UI.din === 'orc') return formBud(); return formTx(); }
@@ -4762,7 +4752,7 @@ document.addEventListener('click', async e => {
   if (!el) return;
   if (el.dataset.close !== undefined){ if (e.target === el || el.tagName === 'BUTTON') closeSheet(); return; }
   if (el.dataset.tab){ UI.tab = el.dataset.tab; if (UI.tab !== 'viagens'){ UI.tripId = null; UI.orcId = null; } render(); scrollTo(0,0); return; }
-  if (el.dataset.goto){ const [tab, sub] = el.dataset.goto.split(':'); UI.tab = tab; if (tab !== 'viagens' || sub){ UI.tripId = null; UI.orcId = null; } if (sub){ if (tab==='dinheiro') UI.din = sub; if (tab==='patrimonio') UI.pat = sub; if (tab==='planejar') UI.plan = sub; if (tab==='pontos') UI.mil = sub; if (tab==='viagens') UI.vtab = sub; } render(); scrollTo(0,0); return; }
+  if (el.dataset.goto){ const [tab, sub] = el.dataset.goto.split(':'); UI.tab = tab; if (tab !== 'viagens' || sub){ UI.tripId = null; UI.orcId = null; } if (sub){ if (tab==='dinheiro') UI.din = sub; if (tab==='patrimonio') UI.pat = sub; if (tab==='planejar') UI.plan = sub; if (tab==='pontos') UI.mil = sub; if (tab==='viagens') UI.vtab = sub; if (tab==='investir'){ UI.inv = sub; if (typeof IVS !== 'undefined') IVS.aula = null; } } render(); scrollTo(0,0); return; }
   if (el.dataset.plan){ UI.plan = el.dataset.plan; render(); return; }
   if (el.dataset.calday){ UI.calDay = el.dataset.calday; render(); return; }
   if (el.dataset.fh){ FLX.h = +el.dataset.fh; render(); return; }
@@ -4914,6 +4904,887 @@ document.addEventListener('keydown', e => {
 
 render(); initStore();
 </script>
-<script>if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).catch(() => {}));</script>
-</body>
-</html>
+
+<style>
+/* Aba Investir */
+.iv-dot{width:11px;height:11px;border-radius:50%;flex:none;margin-top:5px;display:inline-block}
+.iv-g{background:var(--pos)} .iv-y{background:var(--h-yellow)} .iv-r{background:var(--neg)} .iv-n{background:var(--h-gray)}
+.iv-crit{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.iv-crit:last-of-type{border-bottom:0}
+.iv-onde{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--h-blue);margin-top:4px}
+.iv-onde .ic{width:13px;height:13px}
+.iv-ver{border-radius:20px;padding:16px;border:1px solid var(--edge)}
+.iv-vg{background:color-mix(in srgb,var(--pos) 14%,var(--card));color:color-mix(in srgb,var(--pos) 70%,var(--ink))}
+.iv-vy{background:color-mix(in srgb,var(--h-yellow) 16%,var(--card));color:color-mix(in srgb,var(--warn) 75%,var(--ink))}
+.iv-vr{background:color-mix(in srgb,var(--neg) 13%,var(--card));color:color-mix(in srgb,var(--neg) 75%,var(--ink))}
+.iv-ver .small{color:var(--ink)}
+.iv-bar{height:7px;border-radius:9px;background:var(--card-2);overflow:hidden}
+.iv-bar i{display:block;height:100%;background:var(--accent);border-radius:9px;min-width:2px}
+.iv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.iv-tile{appearance:none;border:0;background:var(--card-2);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;min-width:0}
+.iv-tile>span:last-child{display:flex;flex-direction:column;min-width:0;font-size:14px;line-height:1.25}
+.iv-modh{appearance:none;border:0;background:transparent;padding:0;width:100%;display:flex;gap:12px;align-items:center;font-size:15.5px;line-height:1.3}
+.iv-ul{margin:0;padding-left:20px;line-height:1.55}
+.iv-ul li{margin:4px 0}
+.iv-opt{appearance:none;display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:11px 12px;margin:6px 0;font-size:15px}
+.iv-opt:hover{border-color:var(--h-blue)}
+.iv-opt.iv-ok{border-color:var(--pos);background:color-mix(in srgb,var(--pos) 12%,var(--card));font-weight:600}
+.iv-opt.iv-no{border-color:var(--neg);background:color-mix(in srgb,var(--neg) 10%,var(--card))}
+.iv-fb{font-size:14px;margin-top:6px;line-height:1.45;font-weight:600}
+.iv-fb span{font-weight:400}
+.iv-hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+tr.iv-me td{background:color-mix(in srgb,var(--h-blue) 9%,transparent)}
+tr.iv-me td:first-child{padding-left:8px;border-radius:10px 0 0 10px} tr.iv-me td:last-child{padding-right:8px;border-radius:0 10px 10px 0}
+.iv-chips{display:flex;flex-wrap:wrap;gap:6px}
+.iv-chip{appearance:none;border:1px solid var(--line);background:transparent;border-radius:99px;padding:6px 12px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.iv-chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.iv-hist{background:color-mix(in srgb,var(--h-orange) 9%,var(--card))}
+.iv-ins{background:radial-gradient(120% 120% at 100% 0%,color-mix(in srgb,var(--h-yellow) 18%,transparent) 0%,transparent 60%),var(--card)}
+.label .ic{width:15px;height:15px;display:inline-block;vertical-align:-3px}
+.callout .ic{width:16px;height:16px;display:inline-block;vertical-align:-3px}
+.card-head h3 .ic{width:19px;height:19px;display:inline-block;vertical-align:-4px;margin-right:2px;color:var(--muted)}
+table.iv-agenda td:first-child{white-space:nowrap;padding-right:12px;font-weight:600}
+table.iv-agenda td:last-child{white-space:normal;text-align:left;font-weight:400}
+</style>
+<script>
+/* ===================== INVESTIR · CONTEÚDO DO CURSO ===================== */
+// Linguagem de escolinha: primeiro uma historinha, depois o nome de verdade, a regra, o cuidado e um quiz.
+// Regras conferidas em nov/2026 (Selic 13,75% desde 04/11/2026; Lei 15.270/2025 de dividendos; isenção de R$ 35 mil em cripto mantida; LCI/LCA com carência mínima de 6 meses).
+const IV_REF = { data:'nov/2026', selic:13.75, cdi:13.65 };
+const CURSO = [
+{id:'m1', t:'Dinheiro e cofrinho', sub:'O básico: juros, inflação e reserva', icon:'coins', hue:'green', aulas:[
+ {id:'m1a1', t:'O que é investir?', min:3,
+  hist:'Imagine que você tem uma semente de laranja. Se você comer a semente, ela acaba. Se você plantar, regar e esperar, ela vira uma árvore que dá laranjas todo ano. Investir é plantar o dinheiro em vez de gastar tudo hoje.',
+  real:'<b>Investir</b> é colocar dinheiro em algo que trabalha para você: emprestar para um banco ou para o governo e receber <b>juros</b>, ou virar sócio de empresas e prédios e receber parte do <b>lucro</b>.',
+  regra:['Gastar é usar o dinheiro hoje. Poupar é guardar. Investir é guardar e fazer render.','Todo investimento tem três coisas: quanto rende, quanto risco tem e quão rápido você consegue o dinheiro de volta.','Quem começa cedo ganha do tempo: uma árvore plantada há 20 anos dá muito mais fruta que uma plantada ontem.'],
+  cuidado:'Ninguém sério promete ganho alto e garantido. Se prometeram, desconfie.',
+  quiz:[{q:'Qual frase descreve investir?', o:['Gastar tudo no fim de semana','Guardar dinheiro e fazer ele render com o tempo','Deixar o dinheiro parado embaixo do colchão'], c:1, e:'Investir é guardar e colocar o dinheiro para trabalhar, como plantar uma semente.'}]},
+ {id:'m1a2', t:'Juros compostos: a bola de neve', min:4,
+  hist:'Pense numa bolinha de neve rolando morro abaixo. No começo ela é pequena e junta pouca neve. Mas, quanto maior fica, mais neve gruda nela a cada volta. No fim ela vira uma bola gigante.',
+  real:'<b>Juros compostos</b> são juros que rendem em cima de juros. Você ganha juros sobre o que aplicou e também sobre os juros que já ganhou antes.',
+  regra:['R$ 1.000 a 1% ao mês viram R$ 1.010 no primeiro mês. No segundo, o 1% é calculado sobre R$ 1.010, e não sobre R$ 1.000.','Em 10 anos a 1% ao mês, os R$ 1.000 viram cerca de R$ 3.300. Ninguém colocou dinheiro novo: foi só o tempo.','Os dois segredos da bola de neve são o tempo e a constância (colocar um pouquinho todo mês).'],
+  cuidado:'A bola de neve também funciona ao contrário nas dívidas. O rotativo do cartão cresce do mesmo jeito, só que contra você.',
+  quiz:[{q:'O que faz a bola de neve dos juros crescer mais rápido?', o:['Muito tempo e aportes todo mês','Tirar o dinheiro toda hora','Trocar de investimento toda semana'], c:0, e:'Tempo e constância. Cada vez que você resgata, a bola volta a ser pequena.'}]},
+ {id:'m1a3', t:'Inflação: o sorvete que derrete', min:4,
+  hist:'Você tem R$ 10 e um sorvete custa R$ 10. Você guarda o dinheiro na gaveta. Um ano depois, o mesmo sorvete custa R$ 11. Seus R$ 10 continuam lá, mas não compram mais o sorvete inteiro. O dinheiro "encolheu".',
+  real:'<b>Inflação</b> é o aumento dos preços com o tempo. No Brasil ela é medida pelo <b>IPCA</b>. Se o seu investimento rende menos que a inflação, você está perdendo poder de compra.',
+  regra:['<b>Juro nominal</b> é o número que aparece no extrato (ex.: 13% ao ano).','<b>Juro real</b> é o que sobra depois de descontar a inflação. Se rendeu 13% e a inflação foi 5%, o ganho real foi de uns 7,6%.','Para a aposentadoria, o que importa é o juro real: você quer que o dinheiro compre mais coisas no futuro, não só que seja um número maior.'],
+  cuidado:'Dinheiro parado em conta corrente perde para a inflação todo ano.',
+  quiz:[{q:'Seu investimento rendeu 6% no ano e a inflação foi 5%. O que aconteceu?', o:['Você ficou muito mais rico','Você ganhou só um pouquinho acima da inflação','Você perdeu dinheiro'], c:1, e:'O ganho real foi de cerca de 1%. Rendeu, mas pouco acima dos preços.'}]},
+ {id:'m1a4', t:'Reserva de emergência: o guarda-chuva', min:4,
+  hist:'Ninguém sabe quando vai chover, mas quem anda com guarda-chuva não se molha. A reserva de emergência é o guarda-chuva do seu dinheiro: um dinheiro que fica separado só para imprevistos.',
+  real:'<b>Reserva de emergência</b> é um valor guardado em um investimento seguro e com <b>liquidez diária</b> (você saca no mesmo dia), para cobrir perda de emprego, doença ou conserto urgente.',
+  regra:['Tamanho comum: de 6 a 12 meses dos seus gastos. Com R$ 3 mil por mês, fica entre R$ 18 mil e R$ 36 mil.','Onde guardar: Tesouro Selic ou CDB de banco sólido com liquidez diária pagando 100% do CDI ou mais.','A reserva vem antes de ações, FIIs e cripto. Ela é o que permite não vender nada na hora errada.'],
+  cuidado:'A reserva não é para buscar o maior rendimento, e sim para estar lá quando você precisar. Não use para viagem nem compras.',
+  onde:'Use a Calculadora da reserva em Ferramentas.',
+  quiz:[{q:'Onde faz mais sentido deixar a reserva de emergência?', o:['Em ações de uma empresa só','Em Bitcoin','Em Tesouro Selic ou CDB com liquidez diária'], c:2, e:'Reserva precisa ser segura e sacável no mesmo dia. Ações e cripto podem estar em queda justo quando você precisar.'}]},
+ {id:'m1a5', t:'O triângulo: rendimento, risco e liquidez', min:4,
+  hist:'Imagine uma mesa de três pernas: rendimento, segurança e facilidade de sacar. Quase nunca dá para ter as três no máximo ao mesmo tempo. Quando uma perna cresce muito, outra encolhe.',
+  real:'<b>Rentabilidade</b> é quanto rende. <b>Risco</b> é a chance de dar errado ou de oscilar. <b>Liquidez</b> é a rapidez com que você transforma o investimento em dinheiro na conta.',
+  regra:['Rende muito e é seguro? Provavelmente você só consegue o dinheiro de volta daqui a anos (pouca liquidez).','Rende muito e saca amanhã? Provavelmente tem mais risco.','É seguro e saca amanhã? Rende o básico, perto de 100% do CDI.'],
+  cuidado:'Quando alguém oferece as três pernas no máximo, quase sempre está escondendo uma delas.',
+  quiz:[{q:'Um CDB paga 125% do CDI, mas só deixa sacar daqui a 5 anos. O que ele sacrificou?', o:['A liquidez','A rentabilidade','Nada, é perfeito'], c:0, e:'Ele paga mais justamente porque prende o seu dinheiro por mais tempo.'}]},
+ {id:'m1a6', t:'Cada objetivo tem seu prazo', min:4,
+  hist:'Você não usa a mesma mochila para ir à padaria e para acampar uma semana. Cada objetivo de dinheiro também pede uma "mochila" diferente.',
+  real:'O <b>prazo</b> do objetivo define o tipo de investimento. Dinheiro de curto prazo precisa de segurança. Dinheiro de longo prazo aguenta mais oscilação em troca de mais retorno.',
+  regra:['Até 1 ano (ex.: a viagem anual): renda fixa pós-fixada, como Tesouro Selic, CDB com liquidez ou LCI/LCA que vence antes da data.','De 1 a 5 anos: renda fixa com vencimento perto da data, prefixados ou IPCA+ curtos.','Mais de 5 anos (ex.: aposentadoria): pode ter Tesouro IPCA+, FIIs, ações e ETFs, porque dá tempo de recuperar as quedas.','O seu <b>perfil</b> (conservador, moderado ou arrojado) diz quanto sobe-e-desce você aguenta sem perder o sono.'],
+  cuidado:'Nunca coloque em ações ou cripto um dinheiro que você vai precisar em menos de 2 anos.',
+  onde:'Faça o teste de perfil em Ferramentas e crie suas metas em Patrimônio > Metas.',
+  quiz:[{q:'O dinheiro da viagem do ano que vem deve ir para onde?', o:['Ações de crescimento','Renda fixa segura que vence antes da viagem','Criptomoedas novas'], c:1, e:'Prazo curto pede segurança. Se a bolsa cair um mês antes da viagem, não dá para esperar recuperar.'}]}
+]},
+{id:'m2', t:'Emprestar para o banco e o governo', sub:'Renda fixa: CDB, LCI, LCA, Tesouro, IR, FGC', icon:'bank', hue:'blue', aulas:[
+ {id:'m2a1', t:'Renda fixa, Selic e CDI', min:5,
+  hist:'Seu amigo pede R$ 100 emprestados e promete devolver R$ 110 daqui a um ano. Esses R$ 10 a mais são o "aluguel" do seu dinheiro. Na renda fixa, você é o amigo que empresta, e o banco ou o governo é quem pede.',
+  real:'Na <b>renda fixa</b> você empresta dinheiro e a regra do pagamento é combinada no começo. A <b>Selic</b> é a taxa básica de juros do país, definida pelo Banco Central a cada 45 dias. O <b>CDI</b> é a taxa que os bancos cobram entre si e fica quase igual à Selic.',
+  regra:['Em ' + IV_REF.data + ', a Selic está em ' + String(IV_REF.selic).replace('.', ',') + '% ao ano, e o CDI fica perto de ' + String(IV_REF.cdi).replace('.', ',') + '%.','Pós-fixado: rende uma % do CDI (ex.: 110% do CDI). Se o CDI cai, o rendimento cai junto.','Prefixado: a taxa é travada no dia da compra (ex.: 13% ao ano), aconteça o que acontecer.','Híbrido (IPCA+): rende a inflação mais uma taxa fixa (ex.: IPCA + 7%). Protege contra a inflação.'],
+  cuidado:'"Fixa" não quer dizer que nunca oscila. Se você vender um prefixado ou IPCA+ antes do vencimento, o valor pode estar abaixo do que você pagou.',
+  onde:'Selic e CDI oficiais: site do Banco Central. Atualize o CDI em Ajustes da Caderneta.',
+  quiz:[{q:'Se o Banco Central baixar a Selic, o que acontece com um CDB de 100% do CDI?', o:['Passa a render menos','Passa a render mais','Não muda nada'], c:0, e:'O pós-fixado acompanha o CDI. Quando a Selic cai, o CDI cai e o rendimento acompanha.'}]},
+ {id:'m2a2', t:'CDB: emprestar para o banco', min:4,
+  hist:'O banco é como uma loja que precisa de dinheiro para emprestar para outras pessoas. Ele pega emprestado de você e te paga juros por isso. O "recibo" desse empréstimo é o CDB.',
+  real:'<b>CDB</b> (Certificado de Depósito Bancário) é um título que o banco emite para captar dinheiro. Pode ser pós (% do CDI), pré ou IPCA+. <b>RDB</b> é parecido, mas não pode ser revendido antes do vencimento.',
+  regra:['Compare sempre pelo número: 100% do CDI é o mínimo justo para um CDB com liquidez diária.','Bancos médios e pequenos pagam mais (110%, 120% do CDI) para atrair clientes, porque têm mais risco.','Tem Imposto de Renda pela tabela regressiva (veja a aula de IR) e garantia do FGC até R$ 250 mil.','Liquidez diária ou só no vencimento: leia antes. Muitos CDBs de taxa alta não deixam sacar antes.'],
+  cuidado:'Um CDB de 150% do CDI de um banco desconhecido é sinal de risco alto. Fique dentro do limite do FGC.',
+  quiz:[{q:'Um CDB de liquidez diária paga 85% do CDI. É bom?', o:['Sim, ótimo','Fraco: existe liquidez diária pagando 100% ou mais','Depende só da cor do app'], c:1, e:'Para liquidez diária, 100% do CDI é a referência. Abaixo disso você está deixando dinheiro na mesa.'}]},
+ {id:'m2a3', t:'LCI e LCA: o empréstimo sem Leão', min:4,
+  hist:'Imagine duas barracas de limonada. Uma te paga R$ 10 e o fiscal leva R$ 2. A outra te paga R$ 9 e o fiscal não leva nada. A segunda te deixa com mais dinheiro, mesmo pagando "menos".',
+  real:'<b>LCI</b> (Letra de Crédito Imobiliário) e <b>LCA</b> (do Agronegócio) são empréstimos para o banco usar em imóveis ou no agro. Para pessoa física, são <b>isentas de Imposto de Renda</b>.',
+  regra:['Por serem isentas, uma LCI de 90% do CDI pode render mais que um CDB de 105% do CDI.','A conta da equivalência: % da LCI ÷ (1 − alíquota de IR do prazo). Ex.: 90% ÷ (1 − 0,15) = 105,9% de um CDB acima de 2 anos.','Carência mínima: 6 meses (as atreladas ao IPCA têm prazos maiores). Antes disso não dá para sacar.','Têm garantia do FGC até R$ 250 mil.'],
+  cuidado:'Não sirvem para a reserva de emergência por causa da carência.',
+  onde:'O analisador desta aba mostra a equivalência automaticamente.',
+  quiz:[{q:'Por que uma LCI de 92% do CDI pode ganhar de um CDB de 100%?', o:['Porque a LCI não paga Imposto de Renda','Porque a LCI tem mais risco','Porque o CDB é ilegal'], c:0, e:'Sem IR, todo o rendimento da LCI fica com você.'}]},
+ {id:'m2a4', t:'Tesouro Direto: emprestar para o governo', min:5,
+  hist:'O governo também precisa de dinheiro para hospitais, estradas e escolas. Ele pede emprestado para milhões de pessoas e promete devolver com juros. É o devedor mais seguro do país.',
+  real:'No <b>Tesouro Direto</b> você compra títulos públicos a partir de uns R$ 30. Os principais são: <b>Tesouro Selic</b> (pós-fixado, quase não oscila), <b>Tesouro Prefixado</b> (taxa travada) e <b>Tesouro IPCA+</b> (inflação mais uma taxa).',
+  regra:['Tesouro Selic: ótimo para a reserva de emergência. Resgate cai no mesmo dia útil.','Tesouro IPCA+: muito usado para a aposentadoria, porque garante um ganho acima da inflação se você levar até o vencimento.','<b>Marcação a mercado</b>: o preço dos títulos pré e IPCA+ sobe e desce todo dia. Se vender antes do vencimento, pode ganhar ou perder.','Tem IR regressivo e uma taxa de custódia da B3 de 0,20% ao ano (no Tesouro Selic, só sobre o que passar de R$ 10 mil).'],
+  cuidado:'O Tesouro não tem FGC, porque quem garante é o próprio governo. Não precisa de FGC.',
+  onde:'Taxas do dia em tesourodireto.com.br.',
+  quiz:[{q:'Qual título do Tesouro combina com a reserva de emergência?', o:['Tesouro IPCA+ 2045','Tesouro Selic','Tesouro Prefixado 2033'], c:1, e:'O Tesouro Selic quase não oscila e tem liquidez diária. Os longos podem estar no negativo quando você precisar.'}]},
+ {id:'m2a5', t:'Imposto de Renda e IOF na renda fixa', min:5,
+  hist:'O Leão (a Receita Federal) fica com um pedaço do lucro do seu investimento. Mas ele é um leão que fica com preguiça com o tempo: quanto mais tempo você deixa o dinheiro aplicado, menor a mordida.',
+  real:'CDB, Tesouro e debêntures comuns pagam IR só sobre o <b>rendimento</b> (não sobre o valor aplicado), pela <b>tabela regressiva</b>. O banco já desconta na hora do resgate. O <b>IOF</b> só aparece se você sacar antes de 30 dias.',
+  regra:['Até 180 dias: 22,5%.','De 181 a 360 dias: 20%.','De 361 a 720 dias: 17,5%.','Acima de 720 dias: 15%.','IOF: no 1º dia leva 96% do rendimento e vai caindo até zero no 30º dia. Depois disso, não existe mais.','Isentos para pessoa física: poupança, LCI, LCA, CRI, CRA e debêntures incentivadas.'],
+  cuidado:'Sacar com 29 dias pode fazer o IOF comer quase todo o rendimento. Se puder, espere passar 30 dias.',
+  quiz:[{q:'Você ganhou R$ 1.000 de rendimento num CDB após 2 anos e meio. Quanto vai de IR?', o:['R$ 150 (15%)','R$ 225 (22,5%)','Nada'], c:0, e:'Acima de 720 dias a alíquota é 15%, e só sobre o rendimento: 15% de R$ 1.000 = R$ 150.'}]},
+ {id:'m2a6', t:'FGC: o seguro do seu dinheiro', min:4,
+  hist:'Imagine que o banco onde você guardou dinheiro quebrou. Existe um "cofre de emergência", pago pelos próprios bancos, que devolve o seu dinheiro até um limite.',
+  real:'O <b>FGC</b> (Fundo Garantidor de Créditos) cobre até <b>R$ 250 mil por CPF por instituição</b> (ou conglomerado), incluindo os juros. Há um teto de <b>R$ 1 milhão a cada 4 anos</b> somando todos os bancos que quebrarem.',
+  regra:['Cobre: poupança, conta corrente, CDB, RDB, LCI, LCA, LC e LIG.','Não cobre: Tesouro (é garantido pelo governo), fundos, ações, FIIs, debêntures, CRI, CRA e cripto.','Tem mais de R$ 250 mil? Divida entre bancos diferentes, e confira se não são do mesmo grupo.'],
+  cuidado:'O FGC pode levar alguns meses para pagar. Por isso, a reserva de emergência fica melhor em Tesouro Selic ou em um banco grande.',
+  onde:'Lista de instituições cobertas em fgc.org.br. A Caderneta avisa em Patrimônio quando você passa de R$ 250 mil em um banco.',
+  quiz:[{q:'Você tem R$ 400 mil em CDB em um só banco. Ele quebra. O FGC devolve:', o:['R$ 400 mil','R$ 250 mil','Nada'], c:1, e:'O limite é de R$ 250 mil por CPF por instituição. Os outros R$ 150 mil ficariam em risco.'}]},
+ {id:'m2a7', t:'Como ler uma oferta de renda fixa', min:5,
+  hist:'Antes de comprar uma bicicleta, você olha o preço, a marca, a garantia e se dá para devolver. Uma oferta de investimento tem a "etiqueta" dela, e você precisa ler tudo.',
+  real:'Toda oferta tem: <b>emissor</b> (quem pega o dinheiro), <b>indexador e taxa</b> (como rende), <b>vencimento</b>, <b>liquidez</b> (quando dá para sacar), <b>imposto</b> e <b>garantia</b>.',
+  regra:['1. Quem é o emissor? Banco grande, médio ou pequeno? Uma empresa (debênture)?','2. Rende quanto, e é pré, pós ou IPCA+?','3. Vence quando? Dá para sacar antes?','4. Paga IR? Se for isento, faça a equivalência.','5. Tem FGC? Você fica abaixo dos R$ 250 mil naquele banco?','6. Compare o líquido com o Tesouro Selic no mesmo prazo.'],
+  cuidado:'CRI, CRA e debêntures podem pagar mais, mas não têm FGC. Se a empresa quebrar, você pode perder.',
+  onde:'Use o Analisar oferta desta aba: digite os dados e ele faz a comparação.',
+  quiz:[{q:'Qual destes NÃO tem garantia do FGC?', o:['CDB','LCA','Debênture'], c:2, e:'Debêntures são dívidas de empresas e não têm FGC. O risco é a empresa não pagar.'}]}
+]},
+{id:'m3', t:'Fundos e previdência', sub:'Vaquinhas com gestor, taxas e come-cotas', icon:'briefcase', hue:'purple', aulas:[
+ {id:'m3a1', t:'Fundo de investimento: a vaquinha', min:4,
+  hist:'Um grupo de amigos junta dinheiro numa vaquinha e escolhe um amigo que entende muito de mercado para decidir onde aplicar. Em troca, esse amigo cobra uma taxinha pelo trabalho.',
+  real:'Um <b>fundo</b> reúne o dinheiro de muitos <b>cotistas</b>, e um <b>gestor</b> profissional decide onde investir. Você compra <b>cotas</b>, e o valor da cota sobe ou desce conforme os investimentos do fundo.',
+  regra:['<b>Taxa de administração</b>: cobrada todo ano, mesmo que o fundo vá mal. Acima de 1% ao ano em fundo de renda fixa simples costuma ser cara.','<b>Taxa de performance</b>: o gestor fica com uma parte (geralmente 20%) do que passar de uma meta.','Tipos: renda fixa, multimercado, ações e cambial.','Olhe a rentabilidade de vários anos, e não só a do último mês.'],
+  cuidado:'Um fundo de renda fixa com taxa de 2% ao ano muitas vezes rende menos que um Tesouro Selic, que você compra sozinho.',
+  quiz:[{q:'O que é a taxa de administração?', o:['Uma taxa anual cobrada sempre, indo bem ou mal','Um bônus que você recebe','Um imposto do governo'], c:0, e:'Ela é cobrada todo ano sobre o seu patrimônio no fundo, então pesa muito no longo prazo.'}]},
+ {id:'m3a2', t:'Come-cotas e o IR dos fundos', min:4,
+  hist:'Em alguns fundos, o Leão não espera você sacar: duas vezes por ano ele passa e dá uma mordidinha adiantada nas suas cotas.',
+  real:'O <b>come-cotas</b> é a cobrança antecipada de IR nos fundos abertos de renda fixa e multimercado, em <b>maio e novembro</b>. Ele diminui a quantidade das suas cotas.',
+  regra:['Fundos de longo prazo: 15% no come-cotas; no resgate, completa a tabela regressiva.','Fundos de curto prazo: 20% no come-cotas; no resgate, até 22,5%.','Fundos de ações não têm come-cotas: pagam 15% só no resgate.','Por causa do come-cotas, a bola de neve cresce um pouco menos do que num CDB ou Tesouro de mesmo rendimento.'],
+  cuidado:'Ao comparar um fundo com um CDB, olhe a rentabilidade depois de taxas e impostos.',
+  quiz:[{q:'Em quais meses acontece o come-cotas?', o:['Janeiro e julho','Maio e novembro','Todo mês'], c:1, e:'O come-cotas acontece no último dia útil de maio e de novembro.'}]},
+ {id:'m3a3', t:'Previdência privada: PGBL e VGBL', min:5,
+  hist:'É como um cofrinho de aposentadoria com regras especiais: o Leão pode te dar um desconto se você não mexer nele por muitos anos.',
+  real:'A <b>previdência privada</b> é um fundo para a aposentadoria. O <b>PGBL</b> deixa abater até 12% da renda tributável no IR, para quem faz a declaração completa. O <b>VGBL</b> não abate, mas o IR no resgate incide só sobre o rendimento.',
+  regra:['PGBL: para quem faz a declaração completa. No resgate, o IR incide sobre o valor total.','VGBL: para quem faz a declaração simplificada ou já passou dos 12%. No resgate, o IR incide só sobre os juros.','Tabela regressiva da previdência: começa em 35% e cai até 10% depois de 10 anos.','Na herança, não entra em inventário, o que facilita a sucessão.'],
+  cuidado:'Taxas de carregamento e de administração altas destroem o ganho. Procure taxa de administração baixa e carregamento zero.',
+  quiz:[{q:'Quem faz a declaração simplificada do IR deve preferir:', o:['PGBL','VGBL'], c:1, e:'O benefício do PGBL (abater no IR) só funciona na declaração completa.'}]}
+]},
+{id:'m4', t:'Pedacinhos de prédios (FIIs)', sub:'Fundos imobiliários e renda mensal', icon:'home', hue:'teal', aulas:[
+ {id:'m4a1', t:'O que é um fundo imobiliário?', min:4,
+  hist:'Um shopping inteiro custa milhões, mas e se ele fosse dividido em milhões de pedacinhos de R$ 10? Você compra alguns pedacinhos e todo mês recebe a sua parte do aluguel das lojas.',
+  real:'Um <b>FII</b> (Fundo de Investimento Imobiliário) junta dinheiro de muitas pessoas para ter imóveis (galpões, shoppings, escritórios) ou papéis de dívida imobiliária. As <b>cotas</b> são negociadas na bolsa (B3), como ações, e o código termina em <b>11</b> (ex.: ABCD11).',
+  regra:['O fundo precisa distribuir pelo menos 95% do lucro em dinheiro a cada semestre. Na prática, a maioria paga todo mês.','Esse pagamento se chama <b>rendimento</b> ou provento.','Você compra pela corretora, no home broker, igual a uma ação.','O preço da cota sobe e desce todo dia. O aluguel costuma ser mais estável que o preço.'],
+  cuidado:'FII não é renda fixa: a cota pode cair 20% ou 30% em anos de juros altos, e o rendimento também pode cair.',
+  quiz:[{q:'Com que frequência a maioria dos FIIs paga rendimentos?', o:['Todo mês','Uma vez a cada 5 anos','Nunca'], c:0, e:'Por lei distribuem pelo menos 95% do lucro a cada semestre, e quase todos pagam mensalmente.'}]},
+ {id:'m4a2', t:'Tipos de FII: tijolo, papel e fundo de fundos', min:4,
+  hist:'Existem três jeitos de ganhar com imóveis: ser dono da casa e receber o aluguel, emprestar dinheiro para quem constrói casas, ou contratar alguém para escolher várias casas por você.',
+  real:'<b>Tijolo</b>: é dono de imóveis físicos (galpões logísticos, lajes corporativas, shoppings) e recebe aluguel. <b>Papel</b>: investe em CRIs, dívidas imobiliárias que pagam juros (CDI+ ou IPCA+). <b>FoF</b> (fundo de fundos): compra cotas de outros FIIs. <b>Híbrido</b>: mistura.',
+  regra:['Tijolo: renda mais estável no longo prazo, com risco de vacância (imóvel vazio) e inquilino saindo.','Papel: rendimento acompanha os juros e a inflação; o risco é o devedor não pagar (calote).','FoF: diversifica, mas você paga duas camadas de taxa.','Uma carteira de FIIs costuma misturar tijolo e papel.'],
+  cuidado:'FII de papel com rendimento muito acima dos outros costuma ter CRIs de devedores arriscados ("high yield").',
+  quiz:[{q:'Um FII de galpões logísticos alugados é do tipo:', o:['Papel','Tijolo','Cripto'], c:1, e:'Ele é dono de imóveis físicos e recebe aluguel: é um fundo de tijolo.'}]},
+ {id:'m4a3', t:'Como analisar um FII passo a passo', min:6,
+  hist:'Antes de comprar um pedacinho de prédio, você quer saber: está caro? Está cheio de inquilinos? Quem cuida dele é bom? O aluguel cai certinho todo mês?',
+  real:'Os indicadores principais são <b>P/VP</b> (preço da cota ÷ valor patrimonial da cota), <b>Dividend Yield</b> (quanto ele paga por ano em relação ao preço), <b>vacância</b>, concentração de <b>inquilinos</b>, <b>liquidez</b> e número de <b>cotistas</b>.',
+  regra:['P/VP perto de 1: preço justo. Abaixo de 1: desconto (descubra o motivo). Muito acima de 1: você está pagando caro.','DY: compare com outros fundos parecidos e com a renda fixa. Muito alto pode ser um pagamento que não vai se repetir.','Vacância física abaixo de 10% é saudável para fundos de tijolo.','Muitos imóveis e inquilinos diferentes: se um sair, o fundo sente pouco.','Liquidez acima de R$ 1 milhão por dia facilita comprar e vender.','Leia o <b>relatório gerencial</b> mensal. É onde o gestor conta o que está acontecendo.'],
+  cuidado:'Nenhum indicador sozinho decide. P/VP baixo pode ser uma pechincha ou um prédio com problema.',
+  onde:'Use o Checklist de FII desta aba. Os dados ficam no Status Invest e no Investidor10, na página do fundo.',
+  quiz:[{q:'Um FII tem P/VP de 0,70. O que isso quer dizer?', o:['A cota está sendo negociada 30% abaixo do valor dos imóveis','O fundo vai quebrar com certeza','O fundo paga 70% ao mês'], c:0, e:'Indica desconto. Pode ser oportunidade ou um problema (vacância, inquilino ruim, dívida). É preciso investigar.'}]},
+ {id:'m4a4', t:'Rendimentos, datas e imposto dos FIIs', min:5,
+  hist:'Para ganhar o pedaço do aluguel do mês, você precisa estar na lista de donos num dia certo. Se você comprou depois desse dia, o aluguel daquele mês vai para o dono antigo.',
+  real:'A <b>data-com</b> é o último dia para ter a cota e receber o próximo rendimento. A <b>data de pagamento</b> é quando o dinheiro cai na conta (normalmente uns 10 dias depois).',
+  regra:['Rendimentos de FII são <b>isentos de IR</b> para pessoa física quando o fundo tem pelo menos 100 cotistas, cotas negociadas na bolsa e você tem menos de 10% das cotas.','Lucro na venda da cota: 20% de IR, pago por DARF até o último dia útil do mês seguinte. FII não tem a isenção de R$ 20 mil das ações.','Reinvestir os rendimentos todo mês faz a bola de neve crescer bem mais rápido.'],
+  cuidado:'Comprar só na véspera da data-com para "pegar o rendimento" não funciona: no dia seguinte a cota costuma cair perto do valor pago.',
+  onde:'Agenda de rendimentos no Status Invest ou Investidor10. O que você recebeu de verdade aparece na Área do Investidor da B3.',
+  quiz:[{q:'Você vendeu cotas de FII com R$ 1.000 de lucro. Quanto vai de IR?', o:['Nada, é isento','R$ 200 (20%)','R$ 150 (15%)'], c:1, e:'O rendimento mensal é isento, mas o lucro na venda paga 20%, por DARF.'}]},
+ {id:'m4a5', t:'Qual o melhor momento para comprar FII?', min:4,
+  hist:'Quando há promoção de fruta na feira, quem já tinha planejado comprar todo mês leva mais pelo mesmo preço. Quem espera o "dia perfeito" às vezes fica sem fruta.',
+  real:'Ninguém acerta o fundo do poço. A estratégia mais segura é <b>comprar todo mês</b> (aporte constante) e <b>aproveitar quando bons fundos ficam com P/VP abaixo de 1</b> sem um motivo ruim.',
+  regra:['Juros subindo costumam derrubar o preço dos FIIs. Juros caindo costumam valorizar.','Prefira fundos de qualidade com desconto a fundos ruins muito baratos.','Defina um limite por fundo (ex.: no máximo 10% a 15% da parte de FIIs em um só).','Olhe sempre: o rendimento está estável? A vacância piorou? Algum inquilino grande vai sair?'],
+  cuidado:'"Este FII vai bombar" não é análise. Desconfie de dicas de grupos e redes sociais.',
+  quiz:[{q:'Qual é a estratégia mais pé no chão para comprar FIIs?', o:['Colocar tudo no dia em que alguém disser que está barato','Aportar todo mês e reforçar quando bons fundos estiverem com desconto','Comprar o que paga o maior DY do mês'], c:1, e:'Constância e qualidade vencem a tentativa de adivinhar o dia certo.'}]}
+]},
+{id:'m5', t:'Sócio de empresas (ações)', sub:'Ações, indicadores, ETFs e IR', icon:'trend', hue:'indigo', aulas:[
+ {id:'m5a1', t:'O que é uma ação?', min:4,
+  hist:'Você e seus amigos abrem uma pizzaria e dividem em 100 pedacinhos de papel. Quem tem 10 pedacinhos é dono de 10% da pizzaria. Se ela crescer e lucrar, o seu pedacinho vale mais.',
+  real:'Uma <b>ação</b> é um pedacinho de uma empresa. As empresas de capital aberto vendem ações na <b>B3</b> (a bolsa brasileira), e você compra por uma <b>corretora</b>. Cada ação tem um código (o <b>ticker</b>).',
+  regra:['Final 3: ação <b>ON</b> (ordinária), dá direito a voto.','Final 4: ação <b>PN</b> (preferencial), sem voto, mas com preferência nos dividendos.','Final 11: <b>units</b> (pacotes), além de FIIs e ETFs.','Você ganha de dois jeitos: a ação valoriza ou a empresa paga dividendos.'],
+  cuidado:'Ações sobem e descem todo dia, às vezes muito. Só compre com dinheiro de longo prazo, depois da reserva pronta.',
+  quiz:[{q:'O que um ticker terminado em 3 indica?', o:['Ação ordinária (ON), com voto','Fundo imobiliário','Título do Tesouro'], c:0, e:'Final 3 é ON (ordinária) e final 4 é PN (preferencial).'}]},
+ {id:'m5a2', t:'Como uma empresa ganha dinheiro', min:5,
+  hist:'A pizzaria vendeu R$ 100 mil no mês. Pagou farinha, queijo, salários, aluguel e impostos, e sobraram R$ 10 mil. Os R$ 100 mil são o que entrou; os R$ 10 mil são o que de fato ficou.',
+  real:'<b>Receita</b> é tudo o que a empresa vende. <b>Lucro líquido</b> é o que sobra depois de pagar todos os custos, juros e impostos. <b>Margem líquida</b> é lucro ÷ receita: quantos centavos sobram de cada real vendido.',
+  regra:['Procure empresas com lucro na maioria dos últimos 5 a 10 anos, e não só no último trimestre.','Receita e lucro crescendo ao longo dos anos é bom sinal.','Margem alta e estável indica um negócio forte ou difícil de copiar.','<b>EBITDA</b> é o lucro da operação antes de juros, impostos e depreciação. Serve para comparar com a dívida.'],
+  cuidado:'Uma empresa pode vender muito e ainda assim ter prejuízo. Olhe sempre o lucro, não só a receita.',
+  quiz:[{q:'Uma empresa vendeu R$ 1 milhão e teve lucro de R$ 50 mil. Qual a margem líquida?', o:['50%','5%','0,5%'], c:1, e:'50 mil ÷ 1 milhão = 0,05, ou seja, 5 centavos de cada real vendido.'}]},
+ {id:'m5a3', t:'Indicadores: P/L, P/VP, ROE e dívida', min:6,
+  hist:'Se uma pizzaria lucra R$ 10 mil por ano e alguém vende ela por R$ 100 mil, você levaria 10 anos de lucro para pagar o preço. Esse "10 anos" é o P/L.',
+  real:'<b>P/L</b> (preço ÷ lucro por ação): em quantos anos o lucro paga o preço. <b>P/VP</b> (preço ÷ valor patrimonial): quanto o mercado paga sobre o que a empresa "tem". <b>ROE</b> (lucro ÷ patrimônio): quanto a empresa lucra com o dinheiro dos sócios. <b>Dívida líquida/EBITDA</b>: em quantos anos de lucro operacional ela paga a dívida.',
+  regra:['P/L entre 5 e 15 costuma ser considerado barato a justo. Acima de 25, caro (a não ser que a empresa cresça muito). Negativo = prejuízo.','ROE acima de 15% ao ano é sinal de empresa eficiente.','Dívida líquida/EBITDA abaixo de 2 é confortável. Acima de 3 exige atenção. Para bancos, esse indicador não se aplica.','Compare sempre com empresas do mesmo setor: banco não se compara com empresa de tecnologia.'],
+  cuidado:'Indicador barato nem sempre é pechincha. Às vezes o mercado já sabe de um problema e o lucro vai cair.',
+  onde:'Todos estes números ficam na página da ação no Status Invest, no Investidor10 ou no Fundamentus.',
+  quiz:[{q:'Uma empresa tem P/L de 8. O que isso significa?', o:['Com o lucro atual, levaria cerca de 8 anos para "pagar" o preço da ação','A ação custa R$ 8','A empresa tem 8 donos'], c:0, e:'P/L é quantos anos de lucro equivalem ao preço. Quanto menor, mais barato, desde que o lucro seja sustentável.'}]},
+ {id:'m5a4', t:'Checklist: posso comprar esta ação?', min:5,
+  hist:'Antes de atravessar a rua você olha para os dois lados. Antes de comprar uma ação você passa por algumas perguntas.',
+  real:'Uma <b>análise fundamentalista</b> simples responde: o negócio é bom, a empresa é saudável e o preço está razoável?',
+  regra:['1. Eu entendo como esta empresa ganha dinheiro?','2. Ela deu lucro na maioria dos últimos 5 anos?','3. A dívida está controlada (Dív. líq./EBITDA abaixo de 3)?','4. O ROE é bom (acima de 15%)?','5. O preço está razoável (P/L e P/VP comparados com o setor)?','6. Ela tem liquidez (é negociada todo dia)?','7. Esta ação vai ocupar no máximo 5% a 10% da minha carteira de ações?'],
+  cuidado:'Duas ferramentas ajudam a estimar um preço justo. O <b>Preço Justo de Graham</b> é a raiz de 22,5 × LPA × VPA. O <b>Preço Teto de Bazin</b> é o dividendo médio ÷ 6%. São só pontos de partida, não verdades.',
+  onde:'Use o Checklist de ações desta aba. Ele colore cada resposta de verde, amarelo ou vermelho.',
+  quiz:[{q:'Qual destas perguntas vem primeiro?', o:['A ação subiu ontem?','Eu entendo como a empresa ganha dinheiro?','Meu vizinho comprou?'], c:1, e:'Se você não entende o negócio, não consegue saber se uma queda é oportunidade ou problema.'}]},
+ {id:'m5a5', t:'ETF: a cesta pronta', min:4,
+  hist:'Em vez de escolher fruta por fruta, você compra uma cesta que já vem com um pouquinho de tudo. Se uma fruta estragar, as outras salvam a cesta.',
+  real:'Um <b>ETF</b> é um fundo negociado na bolsa que copia um <b>índice</b>. Exemplo: um ETF do Ibovespa tem as principais empresas do Brasil, e um ETF do S&amp;P 500 tem as 500 maiores dos EUA. Os códigos terminam em 11.',
+  regra:['Com uma só compra você fica sócio de dezenas ou centenas de empresas.','As taxas costumam ser baixas (de 0,1% a 0,6% ao ano).','Ótimo para quem está começando e não quer escolher ação por ação.','IR: 15% sobre o lucro na venda. ETFs não têm a isenção de R$ 20 mil por mês das ações.'],
+  cuidado:'ETF também cai quando a bolsa cai. Ele reduz o risco de uma empresa específica, mas não o risco do mercado inteiro.',
+  quiz:[{q:'Qual a principal vantagem de um ETF de índice?', o:['Diversificação com uma só compra','Garantia de lucro','Isenção total de IR'], c:0, e:'Ele traz muitas empresas de uma vez, a um custo baixo.'}]},
+ {id:'m5a6', t:'Imposto de Renda nas ações', min:4,
+  hist:'Nas ações, o Leão tem uma regra amiga para quem vende pouco: se as vendas do mês forem pequenas, ele não cobra nada.',
+  real:'Na venda de ações com lucro (operações normais), o IR é de <b>15%</b>, mas existe <b>isenção quando o total vendido no mês fica até R$ 20 mil</b>. No <b>day trade</b> (comprar e vender no mesmo dia), é 20% e não há isenção.',
+  regra:['Você mesmo calcula e paga o DARF (código 6015) até o último dia útil do mês seguinte à venda.','Prejuízo pode ser abatido de lucros futuros, desde que você declare.','Todo ano, declare as ações em Bens e Direitos pelo preço médio de compra (não pelo preço atual).','A isenção de R$ 20 mil vale só para ações. FIIs, ETFs e BDRs pagam sempre.'],
+  cuidado:'O limite de R$ 20 mil é sobre o total vendido no mês, e não sobre o lucro.',
+  quiz:[{q:'Você vendeu R$ 15 mil em ações no mês, com R$ 3 mil de lucro. Paga IR?', o:['Sim, 15% de R$ 3 mil','Não, pois as vendas do mês ficaram abaixo de R$ 20 mil'], c:1, e:'Vendas totais até R$ 20 mil por mês em ações (operação comum) são isentas.'}]},
+ {id:'m5a7', t:'Montanha-russa: emoções e o melhor momento', min:4,
+  hist:'Numa montanha-russa, quem pula do carrinho no meio da descida se machuca. Quem fica sentado chega ao fim do passeio.',
+  real:'A bolsa sobe e desce. Quedas de 20% ou 30% acontecem de tempos em tempos. Quem vende no desespero transforma uma queda temporária em perda real. Comprar um pouco todo mês cria um <b>preço médio</b> que suaviza os altos e baixos.',
+  regra:['O melhor momento é ter um plano e segui-lo: aporte todo mês, mesmo quando o noticiário assusta.','Em quedas fortes, bons ativos ficam mais baratos. Quem tem reserva pronta consegue aproveitar.','Reveja o motivo de cada compra: se o motivo continua verdadeiro, a queda pode ser oportunidade. Se mudou, reavalie.'],
+  cuidado:'Ninguém acerta sempre a hora de entrar e sair. Desconfie de quem diz que acerta.',
+  onde:'Registre cada compra no Diário de decisões (em Ferramentas) para não decidir pela emoção.',
+  quiz:[{q:'A bolsa caiu 25% em 3 meses. O que um investidor de longo prazo com plano faz?', o:['Vende tudo para não perder mais','Segue o plano e continua aportando com calma','Coloca a reserva de emergência inteira na bolsa'], c:1, e:'Ele segue o plano. A reserva continua intocada, porque é para emergências.'}]}
+]},
+{id:'m6', t:'A árvore de frutinhas (dividendos)', sub:'Dividendos, JCP, datas e renda passiva', icon:'gift', hue:'orange', aulas:[
+ {id:'m6a1', t:'Dividendos e JCP', min:4,
+  hist:'A pizzaria lucrou R$ 10 mil. Ela guarda uma parte para abrir outra loja e divide o resto entre os donos. Essa parte que chega no seu bolso é o dividendo.',
+  real:'<b>Dividendo</b> é a parte do lucro que a empresa distribui aos acionistas. <b>JCP</b> (Juros sobre Capital Próprio) é outro jeito de distribuir lucro que tem <b>15% de IR retido na fonte</b>.',
+  regra:['Por lei, as empresas costumam distribuir pelo menos 25% do lucro (salvo se o estatuto disser outra coisa).','<b>Payout</b> é a % do lucro distribuída. Payout muito perto ou acima de 100% pode não se sustentar.','Desde jan/2026 (Lei 15.270/2025), dividendos acima de R$ 50 mil por mês de uma mesma empresa para a mesma pessoa têm 10% de IR na fonte. Abaixo disso continuam isentos.','Rendas totais acima de R$ 600 mil por ano entram numa tributação mínima. Esse não é o caso da maioria dos investidores.'],
+  cuidado:'Sem lucro não há dividendo. Por isso se olha o lucro antes do dividendo.',
+  quiz:[{q:'Você recebe R$ 2 mil por mês de dividendos de uma empresa. Paga IR?', o:['Não, o limite com retenção é acima de R$ 50 mil por mês por empresa','Sim, 27,5%'], c:0, e:'A retenção de 10% só vale acima de R$ 50 mil por mês da mesma empresa.'}]},
+ {id:'m6a2', t:'Dividend Yield: quanto a árvore dá', min:4,
+  hist:'Uma árvore custa R$ 100 e dá R$ 8 de frutas por ano. Ela "rende" 8% ao ano em frutas.',
+  real:'<b>Dividend Yield (DY)</b> = proventos pagos nos últimos 12 meses ÷ preço atual × 100. Ele mostra quanto a ação ou o FII pagou em relação ao preço.',
+  regra:['Ex.: uma ação de R$ 40 que pagou R$ 3,20 em 12 meses tem DY de 8%.','Para ações pagadoras, DY entre 5% e 10% é comum. Para FIIs, em 2026, com juros altos, muitos ficam entre 8% e 13%.','Olhe o DY médio de 5 anos, e não só o do último ano.','Empresas que crescem muito costumam pagar DY baixo, porque reinvestem o lucro. Isso não é ruim.'],
+  cuidado:'<b>Armadilha do DY alto</b>: às vezes o DY aparece alto porque o preço desabou ou porque a empresa vendeu algo e pagou um dividendo extra que não vai se repetir.',
+  onde:'Use a calculadora de Dividendos desta aba.',
+  quiz:[{q:'Uma ação custa R$ 20 e pagou R$ 2 em 12 meses. Qual o DY?', o:['2%','10%','20%'], c:1, e:'2 ÷ 20 = 0,10 = 10%.'}]},
+ {id:'m6a3', t:'Datas: com, ex e pagamento. Mensal ou anual?', min:5,
+  hist:'É como uma festa com lista de convidados: só ganha o bolo quem estiver na lista até o horário combinado. Depois o bolo é entregue numa data marcada.',
+  real:'<b>Data-com</b>: último dia para ter a ação e entrar na lista. <b>Data ex</b>: o dia seguinte; quem compra a partir dela não recebe aquele provento. <b>Data de pagamento</b>: quando o dinheiro cai, o que pode demorar semanas ou meses.',
+  regra:['FIIs: quase sempre <b>mensal</b>.','Ações: depende da empresa. Algumas pagam <b>mensal</b>, muitas <b>trimestral</b>, outras <b>semestral</b> ou <b>anual</b>, e há as que pagam de forma irregular.','Como descobrir: veja o histórico de proventos dos últimos 3 a 5 anos. Se aparecem pagamentos em março, junho, setembro e dezembro, é trimestral.','Na data ex o preço costuma cair perto do valor do provento.'],
+  cuidado:'Frequência não é qualidade. Uma empresa que paga uma vez por ano pode pagar mais no total do que uma que paga todo mês.',
+  onde:'Agenda e histórico de proventos no Status Invest e no Investidor10. Os valores recebidos aparecem na Área do Investidor da B3.',
+  quiz:[{q:'Você comprou a ação na data ex. Recebe o dividendo anunciado?', o:['Sim','Não, só recebe quem tinha a ação até a data-com'], c:1, e:'A data-com é o limite. Na data ex a ação já é negociada sem o direito.'}]},
+ {id:'m6a4', t:'Renda passiva: quanto preciso para viver de frutinhas?', min:5,
+  hist:'Para ter uma cesta de frutas por dia, você precisa de um pomar grande o suficiente. Para ter R$ 3 mil por mês, você precisa de um "pomar de dinheiro" do tamanho certo.',
+  real:'<b>Renda passiva</b> é o dinheiro que entra sem você trabalhar por ele: dividendos, rendimentos de FIIs, juros. A conta básica é: renda mensal desejada × 12 ÷ DY.',
+  regra:['Ex.: R$ 3.000 por mês com DY de 8% = 3.000 × 12 ÷ 0,08 = R$ 450 mil.','<b>Número mágico</b> de um FII: preço da cota ÷ rendimento mensal. É quantas cotas fazem o fundo "comprar uma cota nova sozinho" todo mês.','Para a aposentadoria, use um DY conservador e lembre que a inflação come a renda: a renda também precisa crescer.','Diversifique entre vários FIIs e ações. Se uma árvore adoecer, as outras continuam dando frutas.'],
+  cuidado:'Ninguém garante que o dividendo vai continuar no mesmo valor. Planeje com margem de segurança.',
+  onde:'A calculadora de Dividendos faz essa conta para você.',
+  quiz:[{q:'Quanto precisa investido para R$ 1.000 por mês com DY de 10% ao ano?', o:['R$ 12 mil','R$ 120 mil','R$ 1,2 milhão'], c:1, e:'1.000 × 12 = 12.000 por ano. 12.000 ÷ 0,10 = R$ 120 mil.'}]}
+]},
+{id:'m7', t:'Dinheiro de internet (cripto)', sub:'Bitcoin, segurança, golpes e IR', icon:'bolt', hue:'yellow', aulas:[
+ {id:'m7a1', t:'O que é Bitcoin?', min:5,
+  hist:'Imagine um caderno de anotações que fica copiado em milhares de computadores pelo mundo. Toda vez que alguém manda uma moedinha para outra pessoa, todos anotam. Ninguém consegue apagar nem rasurar, porque todos têm a mesma cópia.',
+  real:'O <b>Bitcoin</b> é uma moeda digital criada em 2009. O "caderno" é a <b>blockchain</b>. Não existe banco central nem dono, e o total de bitcoins é limitado a <b>21 milhões</b>. Por isso, muita gente o compara ao "ouro digital".',
+  regra:['Você pode comprar pedacinhos: 0,001 bitcoin, por exemplo.','Existem milhares de outras criptomoedas (Ethereum e outras), quase todas com muito mais risco que o Bitcoin.','<b>Stablecoins</b> são criptos atreladas ao dólar. Não são investimento de crescimento.','O Bitcoin não paga juros nem dividendos: você ganha só se o preço subir.'],
+  cuidado:'Ninguém sabe o "preço justo" do Bitcoin. Ele não gera lucro como uma empresa. O valor depende de quanta gente quer ter.',
+  quiz:[{q:'Qual é o limite total de bitcoins?', o:['21 milhões','Infinito','1 bilhão'], c:0, e:'O código do Bitcoin limita a emissão a 21 milhões de unidades.'}]},
+ {id:'m7a2', t:'Por que sobe e desce tanto?', min:4,
+  hist:'É como um brinquedo da moda: quando todo mundo quer, o preço dispara; quando a moda passa, despenca. Só que esse brinquedo pode voltar à moda de novo.',
+  real:'<b>Volatilidade</b> é o quanto o preço balança. O Bitcoin já caiu mais de 70% várias vezes (2018 e 2022, por exemplo) e depois voltou a subir. A cada uns 4 anos acontece o <b>halving</b>, que corta pela metade a criação de novas moedas.',
+  regra:['Variações de 10% num dia acontecem.','Quem compra no pico da empolgação pode ficar anos no prejuízo.','Comprar um pouco por mês (aporte constante) ajuda a não ficar refém do "dia certo".'],
+  cuidado:'Se uma queda de 70% te faria vender em pânico ou perder o sono, a sua fatia em cripto está grande demais.',
+  quiz:[{q:'Qual destas frases é verdadeira sobre o Bitcoin?', o:['Ele nunca cai','Ele já caiu mais de 70% algumas vezes','Ele tem garantia do FGC'], c:1, e:'Quedas fortes fazem parte da história dele. E cripto não tem FGC.'}]},
+ {id:'m7a3', t:'Como investir em cripto: 3 caminhos', min:5,
+  hist:'Para ter ouro você pode deixar ele no cofre de um banco, comprar um papel que representa o ouro, ou guardar em casa num cofre seu. Com cripto é parecido.',
+  real:'<b>1. ETF de cripto na B3</b>: você compra pela corretora, como uma ação (códigos terminados em 11). <b>2. Exchange brasileira</b>: uma corretora de cripto onde você compra a moeda de verdade. <b>3. Autocustódia</b>: você guarda as moedas numa carteira própria (app ou aparelho físico).',
+  regra:['ETF: o mais simples para iniciante. Fica junto com os outros investimentos e não exige cuidar de senhas especiais. Paga taxa do fundo e 15% de IR sobre o lucro na venda.','Exchange brasileira: você tem a moeda, mas depende da segurança da empresa. Use autenticação em dois fatores.','Autocustódia: você é o seu próprio banco. Se perder as <b>12 ou 24 palavras</b> de recuperação, perde tudo para sempre.'],
+  cuidado:'Quem tem as suas 12 palavras tem o seu dinheiro. Nunca digite em sites nem mande para ninguém, nem para o "suporte".',
+  quiz:[{q:'Qual o caminho mais simples para um iniciante ter Bitcoin?', o:['ETF de Bitcoin pela corretora','Comprar de um desconhecido no Instagram','Guardar as 12 palavras num print no celular'], c:0, e:'O ETF é negociado na bolsa, junto com seus outros investimentos.'}]},
+ {id:'m7a4', t:'Golpes com cripto: como se proteger', min:4,
+  hist:'O lobo da história do Chapeuzinho se fantasia de vovó. Os golpistas se fantasiam de investimento incrível, de celebridade ou de suporte técnico.',
+  real:'Os golpes mais comuns são: <b>pirâmide</b> (paga os antigos com o dinheiro dos novos), <b>robô de trade com rendimento garantido</b>, falso suporte pedindo suas palavras de recuperação, sites e apps falsos e promessas de "1% ao dia".',
+  regra:['Rendimento garantido alto = golpe.','Pressa ("só hoje", "últimas vagas") = sinal de golpe.','Ganhar por indicar amigos = sinal de pirâmide.','Confira na CVM se a empresa é autorizada (gov.br/investidor).','Ninguém de verdade pede a sua senha ou as suas 12 palavras.'],
+  cuidado:'Golpe em cripto é muito difícil de recuperar: não existe banco para estornar.',
+  onde:'Use o Detector de golpe em Ferramentas.',
+  quiz:[{q:'Um app promete 1% ao dia garantido com Bitcoin. É:', o:['Uma ótima oportunidade','Um sinal clássico de golpe'], c:1, e:'1% ao dia dá mais de 3.000% ao ano. Nenhum investimento real garante isso.'}]},
+ {id:'m7a5', t:'Imposto de Renda nas criptos', min:5,
+  hist:'O Leão também quer saber das suas moedinhas digitais, mesmo que elas morem só na internet.',
+  real:'Regras em ' + IV_REF.data + ': venda em <b>exchange brasileira</b> com total de até <b>R$ 35 mil por mês</b> é isenta. Acima disso, o lucro paga de 15% a 22,5% por DARF. Cripto em <b>exchange estrangeira</b> segue a regra de aplicações no exterior: 15% sobre o ganho, apurado na declaração anual, sem a isenção de R$ 35 mil.',
+  regra:['Declare na ficha Bens e Direitos (grupo 08) se tiver R$ 5 mil ou mais de custo em um tipo de cripto em 31 de dezembro.','Declare pelo preço de compra, não pelo preço atual.','Desde julho de 2026, as exchanges enviam informações pela nova DeCripto. A Receita sabe o que você tem.','A MP que acabaria com a isenção de R$ 35 mil caducou em 2025. Essas regras ainda podem mudar, então confira antes de vender.'],
+  cuidado:'ETF de cripto na B3 segue a regra dos ETFs: 15% sobre o lucro na venda, sem isenção.',
+  quiz:[{q:'Você vendeu R$ 20 mil em Bitcoin numa exchange brasileira no mês, com lucro. Paga IR?', o:['Não, as vendas ficaram abaixo de R$ 35 mil no mês','Sim, 27,5%'], c:0, e:'Até R$ 35 mil em vendas no mês em exchange nacional é isento, mas precisa declarar.'}]},
+ {id:'m7a6', t:'Quanto colocar em cripto?', min:4,
+  hist:'Pimenta deixa a comida gostosa, mas ninguém come um prato só de pimenta.',
+  real:'Cripto, quando entra, costuma ser a <b>pimenta</b> da carteira: uma fatia pequena. A ordem é: reserva de emergência pronta, objetivos de curto prazo protegidos, e só então uma pequena parte do dinheiro de longo prazo.',
+  regra:['Referência comum: de 0% a 2% para conservadores, até 5% para moderados, até 10% para arrojados.','Coloque só o que você aceitaria ver cair 70% sem vender em pânico.','Prefira o Bitcoin às moedas desconhecidas.','Rebalanceie: se a cripto subir muito e passar do limite, venda o excesso e redistribua.'],
+  cuidado:'Nunca coloque em cripto a reserva de emergência, o dinheiro da viagem ou dinheiro emprestado.',
+  onde:'O Simulador de queda na seção Cripto mostra o impacto no seu patrimônio.',
+  quiz:[{q:'Qual é a ordem certa?', o:['Cripto primeiro, reserva depois','Reserva pronta primeiro, cripto como pequena fatia do longo prazo'], c:1, e:'A reserva protege você de ter que vender na hora errada.'}]}
+]},
+{id:'m8', t:'Montar a sua cesta', sub:'Diversificação, aportes, rebalanceamento e aposentadoria', icon:'pie', hue:'pink', aulas:[
+ {id:'m8a1', t:'Não coloque todos os ovos na mesma cesta', min:4,
+  hist:'Se você carrega todos os ovos numa cesta só e tropeça, quebra tudo. Com os ovos em várias cestas, um tropeço quebra só alguns.',
+  real:'<b>Diversificar</b> é espalhar o dinheiro entre tipos de investimento (renda fixa, FIIs, ações, exterior), entre emissores e entre setores. Assim um problema não derruba tudo.',
+  regra:['Diversificar entre classes: renda fixa, FIIs, ações, exterior e, talvez, cripto.','Diversificar dentro da classe: vários bancos (FGC), vários FIIs, várias empresas e setores.','Diversificar em moeda: uma parte em dólar protege contra crises no Brasil.','Diversificar demais também atrapalha. Com 10 a 20 ações e 8 a 15 FIIs já dá para começar bem.'],
+  cuidado:'Ter 5 CDBs de 5 bancos diferentes é diversificar emissor, mas tudo continua sendo renda fixa pós-fixada.',
+  quiz:[{q:'Ter todo o patrimônio em CDB de liquidez diária é:', o:['Muito diversificado','Seguro, mas pouco diversificado para o longo prazo'], c:1, e:'É seguro e líquido, mas fica todo exposto ao CDI e sem proteção de longo prazo contra a inflação.'}]},
+ {id:'m8a2', t:'Uma cesta para cada objetivo', min:5,
+  hist:'Em casa você separa as gavetas: uma para meias, outra para camisetas. Com o dinheiro também ajuda separar por objetivo.',
+  real:'Separe o patrimônio em "potes": <b>reserva de emergência</b>, <b>objetivos de curto prazo</b> (como a viagem anual) e <b>independência financeira</b> (aposentadoria). Cada pote tem prazo, risco e investimentos próprios.',
+  regra:['Pote 1, reserva: de 6 a 12 meses de gastos em Tesouro Selic ou CDB com liquidez diária.','Pote 2, viagem do ano: renda fixa que vence antes da data. Aporte mensal fixo.','Pote 3, aposentadoria: mistura de Tesouro IPCA+, FIIs, ações e ETFs (Brasil e exterior), conforme o seu perfil.','Revise os potes uma vez por ano ou quando a vida mudar.'],
+  cuidado:'Misturar os potes leva a usar a reserva para a viagem ou a vender ações em queda para pagar contas.',
+  onde:'Crie cada pote em Patrimônio > Metas, e veja a sugestão por prazo em Patrimônio > Onde investir.',
+  quiz:[{q:'Para que serve separar o dinheiro em potes?', o:['Para cada objetivo ter o investimento certo para o seu prazo','Para pagar menos imposto','Para não precisar investir'], c:0, e:'Cada objetivo tem um prazo, e o prazo define o investimento adequado.'}]},
+ {id:'m8a3', t:'Aportes mensais e preço médio', min:4,
+  hist:'Se você compra uma fruta por semana, umas semanas paga caro, outras barato. No fim, o preço médio fica razoável e você nunca ficou sem fruta.',
+  real:'<b>Aporte</b> é o dinheiro novo que você coloca. Aportar todo mês cria um <b>preço médio</b> e tira a pressão de acertar o dia perfeito.',
+  regra:['Automatize: assim que o salário cair, invista primeiro e gaste depois.','Use o aporte para rebalancear: coloque mais dinheiro na classe que está abaixo da meta.','Aumentar o aporte costuma fazer mais diferença no começo do que buscar 1% a mais de rendimento.'],
+  cuidado:'Parar os aportes nas quedas é o erro mais comum, e justamente quando os preços estão melhores.',
+  quiz:[{q:'O que mais acelera o patrimônio nos primeiros anos?', o:['Aumentar o aporte mensal','Trocar de investimento toda semana'], c:0, e:'No começo, o dinheiro novo pesa mais do que pequenas diferenças de taxa.'}]},
+ {id:'m8a4', t:'Rebalancear: voltar à receita', min:4,
+  hist:'Um bolo tem a receita certa: tanto de farinha, tanto de açúcar. Se você colocar açúcar demais sem querer, o bolo desanda. Rebalancear é voltar à receita.',
+  real:'<b>Rebalancear</b> é ajustar a carteira de volta aos percentuais-alvo. Quando uma classe sobe muito, ela passa a ocupar mais espaço do que deveria.',
+  regra:['Faça uma ou duas vezes por ano, ou quando uma classe se afastar mais de 5 pontos da meta.','Prefira rebalancear com aportes novos, porque evita vender e pagar IR.','Isso faz você, naturalmente, vender caro e comprar barato.'],
+  cuidado:'Atenção ao IR ao vender: ações até R$ 20 mil por mês são isentas, mas FIIs e ETFs pagam.',
+  onde:'Patrimônio > Carteira mostra sua divisão atual versus o alvo.',
+  quiz:[{q:'Sua meta é 20% em ações e elas subiram para 30%. Rebalancear seria:', o:['Comprar mais ações','Direcionar os próximos aportes para as outras classes (ou vender um pouco de ações)'], c:1, e:'Assim a carteira volta à receita: 20% em ações.'}]},
+ {id:'m8a5', t:'Investir em dólar e no exterior', min:4,
+  hist:'Se todas as suas árvores estão num só terreno e chega uma tempestade, todas sofrem. Plantar algumas em outro país protege o pomar.',
+  real:'O Brasil é menos de 1% da bolsa mundial. Investir parte no exterior protege contra crises locais e contra a desvalorização do real. Dá para fazer pela B3 (ETFs como os do S&amp;P 500 e BDRs) ou por uma conta no exterior.',
+  regra:['Pela B3 é o jeito mais simples: compra em reais e declara como renda variável.','Em conta no exterior: lucro e rendimentos pagam 15% na declaração anual (Lei 14.754/2023).','Uma faixa comum para começar: de 10% a 30% do pote de longo prazo.'],
+  cuidado:'O dólar também oscila. Exterior é diversificação, não aposta de curto prazo.',
+  quiz:[{q:'Qual o principal motivo para investir parte no exterior?', o:['Diversificar e se proteger de crises no Brasil','Fugir do imposto'], c:0, e:'É proteção e diversificação. O imposto continua existindo.'}]},
+ {id:'m8a6', t:'Plano de aposentadoria: a regra dos 4%', min:5,
+  hist:'Se o seu pomar é grande o bastante, você pode comer as frutas todo ano sem cortar as árvores.',
+  real:'A <b>regra dos 4%</b> diz que, com um patrimônio de cerca de <b>25 vezes o seu gasto anual</b>, dá para retirar uns 4% por ano (corrigidos pela inflação) com boa chance de o dinheiro durar décadas.',
+  regra:['Gasto de R$ 3 mil por mês = R$ 36 mil por ano × 25 = R$ 900 mil.','Se a viagem anual de R$ 20 mil continuar na aposentadoria: R$ 56 mil × 25 = R$ 1,4 milhão.','Esses valores estão em reais de hoje, então use sempre um rendimento real (acima da inflação) nas simulações.','O que mais pesa: começar cedo, aportar sempre e ter um retorno real razoável.'],
+  cuidado:'A regra dos 4% é uma referência baseada em dados históricos dos EUA. Use com margem de segurança e revise todo ano.',
+  onde:'Planejar > Aposentadoria faz a simulação completa com os seus números.',
+  quiz:[{q:'Quanto patrimônio a regra dos 4% sugere para gastar R$ 4 mil por mês?', o:['R$ 480 mil','R$ 1,2 milhão','R$ 4 milhões'], c:1, e:'R$ 4 mil × 12 = R$ 48 mil por ano. × 25 = R$ 1,2 milhão.'}]},
+ {id:'m8a7', t:'Os 10 erros mais comuns', min:4,
+  hist:'Aprender com o tombo dos outros dói bem menos que aprender com o seu.',
+  real:'A maioria das perdas de quem está começando não vem de escolher o ativo errado, e sim de <b>comportamento</b>.',
+  regra:['1. Investir sem reserva de emergência.','2. Colocar dinheiro de curto prazo em renda variável.','3. Seguir dicas de grupos e influenciadores sem entender.','4. Vender tudo nas quedas.','5. Concentrar demais em um ativo, um banco ou uma moeda.','6. Ignorar taxas e impostos.','7. Passar do limite do FGC num só banco.','8. Cair em promessas de ganho garantido.','9. Não ter objetivo nem prazo.','10. Parar de aportar.'],
+  cuidado:'Investir bem é chato, e isso é ótimo: constância vence emoção.',
+  quiz:[{q:'Qual destes é o erro mais perigoso para quem está começando?', o:['Investir sem reserva de emergência','Ler o relatório gerencial'], c:0, e:'Sem reserva, qualquer imprevisto obriga a vender na hora errada.'}]}
+]}
+];
+
+/* Insights diários: um por dia, em rodízio. "a" aponta para a aula relacionada. */
+const INSIGHTS = [
+ ['Juro composto ama paciência','R$ 500 por mês a 0,8% ao mês viram uns R$ 100 mil em 10 anos. Você colocou R$ 60 mil; os outros R$ 40 mil são juros.','m1a2'],
+ ['O guarda-chuva vem primeiro','Antes de ações, FIIs ou cripto: de 6 a 12 meses de gastos em liquidez diária. É isso que deixa você atravessar as quedas sem vender.','m1a4'],
+ ['100% do CDI é o mínimo','Para dinheiro com liquidez diária, aceite 100% do CDI ou mais. Abaixo disso, você está pagando para o banco.','m2a2'],
+ ['LCI de 90% pode vencer CDB de 105%','Sem IR, a conta muda: 90% ÷ (1 − 0,15) ≈ 106% de um CDB acima de 2 anos.','m2a3'],
+ ['O Leão fica preguiçoso','O IR da renda fixa cai de 22,5% para 15% depois de 2 anos. Esperar o prazo também é estratégia.','m2a5'],
+ ['Cuidado com os 30 dias','Resgatar antes de 30 dias faz o IOF comer parte ou todo o rendimento.','m2a5'],
+ ['R$ 250 mil por banco','O FGC cobre até R$ 250 mil por CPF por instituição. Passou disso? Divida entre bancos de grupos diferentes.','m2a6'],
+ ['Tesouro não precisa de FGC','Quem garante o Tesouro Direto é o próprio governo, o devedor mais seguro do país.','m2a4'],
+ ['Fixa não é parada','Tesouro IPCA+ e prefixados oscilam antes do vencimento. Se levar até o fim, recebe a taxa combinada.','m2a4'],
+ ['Pergunte sempre: quando eu saco?','Taxa alta com carência longa é troca: você ganha mais porque fica sem o dinheiro.','m1a5'],
+ ['Juro real é o que importa','Rendeu 12% com inflação de 5%? O ganho real foi de uns 6,7%. É esse número que compra coisas no futuro.','m1a3'],
+ ['Cada pote, seu prazo','Viagem do ano que vem não vai para a bolsa. Aposentadoria daqui a 18 anos pode ir.','m1a6'],
+ ['Taxa de 2% ao ano pesa muito','Em 20 anos, 2% ao ano de taxa podem levar cerca de um terço do resultado final.','m3a1'],
+ ['Come-cotas em maio e novembro','Fundos de renda fixa adiantam o IR duas vezes por ano. Compare com Tesouro e CDB pelo líquido.','m3a2'],
+ ['PGBL só na declaração completa','O benefício do PGBL só existe para quem faz a declaração completa do IR.','m3a3'],
+ ['FII é aluguel, não renda fixa','A cota oscila. O que você acompanha é se o aluguel continua entrando.','m4a1'],
+ ['P/VP perto de 1 é preço justo','Abaixo de 1 é desconto; descubra o motivo antes de comemorar.','m4a3'],
+ ['Vacância é imóvel vazio','Vacância física acima de 20% num FII de tijolo merece atenção.','m4a3'],
+ ['Rendimento de FII é isento','Para pessoa física, nos fundos com pelo menos 100 cotistas e negociados na bolsa. A venda com lucro paga 20%.','m4a4'],
+ ['Data-com é a lista da festa','Só recebe o provento quem tinha o ativo até o fim do pregão da data-com.','m6a3'],
+ ['DY alto demais é alerta','DY muito acima dos outros pode ser preço desabando ou um pagamento extra que não se repete.','m6a2'],
+ ['Número mágico do FII','Preço da cota ÷ rendimento mensal = quantas cotas fazem o fundo comprar uma nova cota sozinho todo mês.','m6a4'],
+ ['Sem lucro não há dividendo','Antes de olhar quanto a empresa paga, veja se ela lucra de forma constante.','m6a1'],
+ ['JCP tem 15% retido','Juros sobre capital próprio já chegam com 15% de IR descontado. Dividendo até R$ 50 mil por mês por empresa é isento.','m6a1'],
+ ['P/L: anos de lucro no preço','P/L 10 = o lucro atual levaria 10 anos para pagar o preço da ação.','m5a3'],
+ ['ROE mostra eficiência','ROE acima de 15% indica uma empresa que faz bem o dinheiro dos sócios render.','m5a3'],
+ ['Dívida sob controle','Dívida líquida/EBITDA acima de 3 exige atenção, exceto em bancos, onde não se aplica.','m5a3'],
+ ['Entenda o negócio','Se não sabe explicar como a empresa ganha dinheiro, ainda não é hora de comprar.','m5a4'],
+ ['ETF é a cesta pronta','Com um só ETF de índice você vira sócio de dezenas de empresas, a uma taxa baixa.','m5a5'],
+ ['R$ 20 mil isentos nas ações','Vendas totais de ações até R$ 20 mil por mês são isentas. Não vale para FII nem ETF.','m5a6'],
+ ['Queda não é perda até você vender','Quem fica no carrinho da montanha-russa chega ao fim. Tenha um plano e reserva.','m5a7'],
+ ['Bitcoin é pimenta','Fatia pequena. Só o que você aguentaria ver cair 70% sem vender em pânico.','m7a6'],
+ ['12 palavras = sua carteira','Quem tem as suas palavras de recuperação tem o seu cripto. Ninguém de verdade pede isso.','m7a3'],
+ ['Garantido + alto = golpe','Nenhum investimento real garante ganhos altos. Desconfie de pressa e de bônus por indicação.','m7a4'],
+ ['R$ 35 mil isentos em cripto','Vendas de até R$ 35 mil por mês em exchange brasileira são isentas, mas precisam ser declaradas.','m7a5'],
+ ['Diversificar é proteger','Não deixe um problema num ativo, banco ou setor derrubar todo o seu patrimônio.','m8a1'],
+ ['Aporte vence taxa no começo','Nos primeiros anos, aumentar o aporte pesa mais do que buscar 1% a mais de rendimento.','m8a3'],
+ ['Rebalancear é voltar à receita','Use os aportes novos para trazer a carteira de volta aos percentuais-alvo.','m8a4'],
+ ['O Brasil é menos de 1% do mundo','Uma parte em exterior protege contra crises daqui e contra a desvalorização do real.','m8a5'],
+ ['25 vezes o gasto anual','A regra dos 4% sugere um patrimônio de 25 vezes o que você gasta num ano.','m8a6'],
+ ['Viagem também é gasto da aposentadoria','R$ 3 mil por mês pede uns R$ 900 mil. Com a viagem anual de R$ 20 mil, uns R$ 1,4 milhão.','m8a6'],
+ ['Investir bem é chato','Constância, diversificação e paciência ganham da emoção quase sempre.','m8a7'],
+ ['Selic manda na renda fixa','Selic alta favorece os pós-fixados. Quando ela cai, prefixados e IPCA+ comprados antes ficam valorizados.','m2a1'],
+ ['Prefixado é uma aposta nos juros','Se você trava 13% e a Selic cai, ganhou. Se a Selic sobe, ficou para trás.','m2a1'],
+ ['IPCA+ protege da inflação','Para a aposentadoria, IPCA+ garante um ganho real se você levar até o vencimento.','m2a4'],
+ ['Debênture não tem FGC','Pode pagar mais, mas se a empresa quebrar, você pode perder.','m2a7'],
+ ['Leia o relatório gerencial','Todo mês o gestor do FII conta o que está acontecendo. É lá que estão os sinais.','m4a3'],
+ ['Tijolo e papel se completam','Tijolo: aluguel e imóveis. Papel: juros de dívidas. Misturar suaviza a carteira.','m4a2'],
+ ['Frequência não é qualidade','Empresa que paga uma vez por ano pode pagar mais no total do que uma que paga todo mês.','m6a3'],
+ ['Diário vence a emoção','Anote por que comprou. Na queda, releia: o motivo ainda vale?','m5a7']
+];
+
+/* Dicionário fácil: termo, explicação de uma frase. */
+const DIC = [
+ ['Ação','Um pedacinho de uma empresa negociado na bolsa.'],['Aporte','Dinheiro novo que você coloca nos investimentos.'],['Benchmark','A régua para comparar um investimento (ex.: CDI, Ibovespa).'],
+ ['Blockchain','O "caderno público" copiado em milhares de computadores onde ficam registradas as transações de cripto.'],['B3','A bolsa de valores do Brasil.'],
+ ['Carência','O tempo mínimo antes de poder sacar.'],['CDB','Empréstimo que você faz a um banco, com juros.'],['CDI','A taxa que os bancos usam entre si, quase igual à Selic. Régua da renda fixa.'],
+ ['Come-cotas','O IR adiantado dos fundos, em maio e novembro.'],['Corretora','A empresa por onde você compra Tesouro, ações, FIIs e ETFs.'],['CRI / CRA','Dívidas de empresas ligadas a imóveis ou ao agro. Isentas de IR, sem FGC.'],
+ ['Data-com','Último dia para ter o ativo e receber o próximo provento.'],['Data ex','Dia seguinte à data-com: quem compra a partir dela não recebe aquele provento.'],['Debênture','Empréstimo que você faz a uma empresa. Não tem FGC.'],
+ ['Diversificar','Espalhar o dinheiro para um problema não derrubar tudo.'],['Dividendo','A parte do lucro que a empresa divide com os sócios.'],['Dividend Yield (DY)','Proventos dos últimos 12 meses ÷ preço. Quanto a árvore dá por ano.'],
+ ['Dívida líquida/EBITDA','Em quantos anos de lucro operacional a empresa pagaria a dívida.'],['EBITDA','O lucro da operação antes de juros, impostos e depreciação.'],['ETF','Um fundo negociado na bolsa que copia um índice. A cesta pronta.'],
+ ['Exchange','Uma corretora de criptomoedas.'],['FGC','O seguro que devolve até R$ 250 mil por CPF por banco se o banco quebrar.'],['FII','Fundo imobiliário: pedacinhos de prédios ou de dívidas imobiliárias.'],
+ ['Halving','Quando a criação de novos bitcoins cai pela metade, a cada uns 4 anos.'],['Ibovespa','O principal índice da bolsa brasileira.'],['Inflação','A alta dos preços com o tempo.'],
+ ['IOF','Imposto que come o rendimento se você sacar a renda fixa antes de 30 dias.'],['IPCA','O índice oficial de inflação do Brasil.'],['JCP','Juros sobre capital próprio: outra forma de distribuir lucro, com 15% de IR.'],
+ ['LCI / LCA','Empréstimo ao banco para imóveis ou agro. Isento de IR, com FGC.'],['Liquidez','A rapidez para transformar o investimento em dinheiro na conta.'],['Marcação a mercado','O preço de um título sobe e desce todo dia até o vencimento.'],
+ ['Margem líquida','Quantos centavos de lucro sobram de cada real vendido.'],['Payout','A % do lucro que a empresa distribui como proventos.'],['P/L','Preço ÷ lucro por ação: anos de lucro para pagar o preço.'],
+ ['Pós-fixado','Rende conforme um índice (ex.: 110% do CDI). O valor final não é conhecido.'],['Prefixado','A taxa é travada no dia da compra.'],['Preço médio','A média do que você pagou por um ativo em várias compras.'],
+ ['P/VP','Preço ÷ valor patrimonial. Perto de 1 = preço justo.'],['Rebalancear','Ajustar a carteira de volta aos percentuais-alvo.'],['Renda fixa','Investimento com regra de pagamento definida no começo.'],
+ ['Renda variável','Investimento cujo retorno não é definido antes, como ações, FIIs e cripto.'],['Reserva de emergência','De 6 a 12 meses de gastos guardados com liquidez diária, para imprevistos.'],
+ ['ROE','Lucro ÷ patrimônio: o quanto a empresa faz o dinheiro dos sócios render.'],['Selic','A taxa básica de juros do país, definida pelo Banco Central.'],['Stablecoin','Cripto atrelada a uma moeda, como o dólar.'],
+ ['Ticker','O código de um ativo na bolsa (ex.: final 3, 4 ou 11).'],['Vacância','A parte dos imóveis de um FII que está vazia, sem inquilino.'],['Volatilidade','O quanto o preço balança para cima e para baixo.']
+];
+
+/* Mapa de fontes: onde pegar cada dado. */
+const FONTES = {
+ 'Renda fixa':[['Tesouro Direto','Taxas oficiais e preços dos títulos públicos','https://www.tesourodireto.com.br'],['Comparador ValorFinal','CDB x LCI x Tesouro x poupança, já com IR e CDI do dia','https://valorfinal.com.br/calculadora-comparador-renda-fixa'],['FGC','Quais bancos e produtos têm garantia','https://www.fgc.org.br'],['Banco Central','Selic, CDI e Boletim Focus (projeções do mercado)','https://www.bcb.gov.br/controleinflacao/taxaselic']],
+ 'Ações':[['Status Invest','P/L, P/VP, ROE, dívida, margem, LPA, VPA e lucro de 10 anos','https://statusinvest.com.br'],['Investidor10','Comparador e filtros de ações por indicador','https://investidor10.com.br'],['Fundamentus','Indicadores em tabela simples e rápida','https://www.fundamentus.com.br'],['RI da empresa','Resultados trimestrais, direto da fonte (busque "RI" + nome da empresa)','']],
+ 'FIIs':[['Status Invest','P/VP, DY, liquidez, nº de cotistas e lista de imóveis','https://statusinvest.com.br/fundos-imobiliarios'],['Investidor10','Vacância, ranking e comparação de FIIs','https://investidor10.com.br/fiis/'],['Relatório gerencial','Documento mensal do fundo: inquilinos, vacância e contratos','https://fnet.bmfbovespa.com.br/fnet/publico/abrirGerenciadorDocumentosCVM']],
+ 'Dividendos':[['Agenda de dividendos','Data-com, data de pagamento e valor','https://statusinvest.com.br/acoes/proventos/ibovespa'],['Histórico de proventos','Mostra se paga mensal, trimestral, semestral ou anual (na página do ativo)','https://investidor10.com.br'],['Área do Investidor B3','Tudo o que você recebeu de verdade, e ajuda no IR','https://www.investidor.b3.com.br']],
+ 'Cripto':[['CoinGecko','Preço, histórico e tamanho de cada moeda','https://www.coingecko.com/pt'],['ETFs de cripto na B3','Investir pela corretora, sem carteira digital','https://www.b3.com.br'],['Receita Federal','Regras de declaração de criptoativos','https://www.gov.br/receitafederal']],
+ 'Aprender':[['B3 Educação','Cursos gratuitos com certificado','https://edu.b3.com.br'],['Portal do Investidor (CVM)','Direitos, alertas de golpe e consulta de empresas autorizadas','https://www.gov.br/investidor'],['Calculadora do Cidadão','Corrigir valores pela inflação (Banco Central)','https://www3.bcb.gov.br/CALCIDADAO']]
+};
+
+/* ===================== ABA INVESTIR ===================== */
+// Curso, insights diários, analisador de ofertas, checklists de ações e FIIs, dividendos, cripto, ferramentas e fontes.
+// Usa as funções da Caderneta (render, put, get, CALC, settings, ic, head...). Estado de tela em IVS; progresso e diário no registro 'investir'.
+Object.assign(IC, {
+  grad:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/><path d="M22 9v6"/>',
+  scale:'<path d="M12 3v18M7 21h10M5 7h14"/><path d="M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+  list2:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  compass:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.6-.6-.6-2.6z"/>',
+  play:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>',
+  left:'<path d="M15 6l-6 6 6 6"/>',
+  ext:'<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'
+});
+const IV_TABS = [['hoje','Hoje'],['curso','Curso'],['oferta','Analisar oferta'],['acoes','Ações'],['fii','FIIs'],['div','Dividendos'],['cripto','Cripto'],['ferr','Ferramentas'],['fontes','Fontes']];
+const IVS = {
+  aula:null, mod:null, insOff:0, quiz:{},
+  of:{tipo:'cdb', taxa:110, dias:730, valor:10000, liq:'venc', banco:'', porte:'medio'},
+  ac:{nome:'', lucro:'', pl:'', pvp:'', roe:'', div:'', banco:false, margem:'', dy:'', liq:'', preco:'', lpa:'', vpa:'', dmed:''},
+  fii:{nome:'', tipo:'tijolo', preco:'', pvp:'', dy:'', rend:'', vac:'', nativos:'', inq:'', liq:'', cot:'', estab:''},
+  dv:{tipo:'fii', preco:'', prov:'', freq:'mensal', qtd:'', alvo:3000},
+  cr:{pat:'', pct:5, queda:70},
+  rs:{gasto:'', sit:'clt', tenho:''},
+  bc:{}, gp:{}, dic:{q:''}, fs:'Renda fixa'
+};
+const ivDoc = () => get('investir') || {};
+const ivSave = patch => put({...ivDoc(), id:'investir', kind:'investir', ...patch}).then(() => render());
+const ivDone = () => ivDoc().done || {};
+const ivAulas = () => CURSO.flatMap(m => m.aulas.map(a => ({...a, mod:m})));
+const ivNum = v => v === '' || v === null || v === undefined || isNaN(+v) ? null : +v;
+const ivPct = (v, d = 1) => (Number(v) || 0).toLocaleString('pt-BR', {minimumFractionDigits:d, maximumFractionDigits:d}) + '%';
+const ivDot = c => `<span class="iv-dot iv-${c}" aria-hidden="true"></span>`;
+const IV_LBL = {g:'Bom', y:'Atenção', r:'Ruim', n:'Neutro'};
+const ivBanner = () => `<div class="banner">${ic('bulb')}<span><b>Conteúdo educativo.</b> Regras de bolso usadas por analistas, não recomendação individual de compra ou venda. Confira os dados na fonte antes de decidir.</span></div>`;
+const ivInp = (grp, k, label, o = {}) => {
+  const v = IVS[grp][k], id = `iv-${grp}-${k}`;
+  if (o.opts) return `<label class="f${o.full ? ' full' : ''}">${label}<select id="${id}">${o.opts.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(v) === String(ov) ? 'selected' : ''}>${esc(ol)}</option>`).join('')}</select>${o.hint ? `<span class="hint">${o.hint}</span>` : ''}</label>`;
+  return `<label class="f${o.full ? ' full' : ''}">${label}<input id="${id}" type="${o.text ? 'text' : 'number'}" ${o.text ? '' : 'step="any" inputmode="decimal"'} value="${esc(v)}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}>${o.hint ? `<span class="hint">${o.hint}</span>` : ''}</label>`;
+};
+const ivCrit = (c, t, val, why, onde) => `<div class="iv-crit">${ivDot(c)}<div style="min-width:0;flex:1"><div class="between" style="gap:8px"><b style="font-size:14.5px">${t}</b><span class="small" style="font-weight:600;white-space:nowrap">${val}</span></div><div class="small muted" style="margin-top:2px;line-height:1.45">${why}</div>${onde ? `<div class="iv-onde">${ic('search')}${onde}</div>` : ''}</div></div>`;
+const ivVerdict = (c, t, txt) => `<div class="iv-ver iv-v${c}"><div style="font:700 19px/1.2 var(--f-d)">${t}</div><div class="small" style="margin-top:4px;line-height:1.45">${txt}</div></div>`;
+const ivLink = (txt, url) => url ? `<a class="link" href="${esc(url)}" target="_blank" rel="noopener">${esc(txt)}${ic('ext')}</a>` : `<span class="small muted">${esc(txt)}</span>`;
+
+function vInvestir(){
+  if (!IV_TABS.some(([k]) => k === UI.inv)) UI.inv = 'hoje';
+  const seg = `<div class="seg subnav">${IV_TABS.map(([k, l]) => `<button class="${UI.inv === k ? 'on' : ''}" data-inv="${k}">${l}</button>`).join('')}</div>`;
+  const body = {hoje:ivHoje, curso:ivCurso, oferta:ivOferta, acoes:ivAcoes, fii:ivFii, div:ivDiv, cripto:ivCripto, ferr:ivFerr, fontes:ivFontes}[UI.inv]();
+  return `${head('Investir', 'Aprender, analisar e decidir com calma')}${seg}${body}`;
+}
+
+/* ---------- Hoje ---------- */
+function ivDayIdx(){ const d = new Date(), s = new Date(d.getFullYear(), 0, 0); return Math.floor((d - s) / 864e5); }
+function ivPessoal(){
+  const s = settings(), out = [], invs = typeof invAtivos === 'function' ? invAtivos() : [], t = today();
+  if (Math.abs((+s.cdi || 0) - IV_REF.cdi) > 0.3) out.push(['alert', 'orange', 'Atualize o CDI', `Nos Ajustes o CDI está em ${pct(s.cdi)}. Em ${IV_REF.data}, a Selic está em ${pct(IV_REF.selic)} (CDI perto de ${pct(IV_REF.cdi)}). Com o número certo, todas as contas ficam certas.`, `<button class="btn sm" data-act="settings">${ic('gear')}Abrir Ajustes</button>`]);
+  if (invs.length){
+    const by = {}; let tot = 0, cdiTot = 0;
+    invs.forEach(i => { const r = CALC.evaluate(i, s, t); tot += r.liq; if (i.idx === 'cdi' || i.idx === 'selic') cdiTot += r.liq; if (FGC_TYPES.includes(i.tipo) && i.inst) by[i.inst] = (by[i.inst] || 0) + r.bruto; });
+    const acima = Object.entries(by).filter(([, v]) => v > 250000);
+    if (acima.length) out.push(['shield', 'red', 'Acima do limite do FGC', `${acima.map(([k, v]) => `${esc(k)}: ${brl0(v)}`).join(' · ')}. O FGC cobre até R$ 250 mil por CPF por instituição. O que passar disso fica no risco do banco.`, `<button class="btn sm" data-ivaula="m2a6">${ic('grad')}Aula sobre o FGC</button>`]);
+    if (tot > 50000 && cdiTot / tot > 0.9) out.push(['pie', 'purple', `${Math.round(cdiTot / tot * 100)}% do patrimônio atrelado ao CDI`, 'É seguro e líquido hoje, mas se os juros caírem, tudo rende menos ao mesmo tempo. Para a aposentadoria, vale estudar Tesouro IPCA+, FIIs e ações aos poucos, depois da reserva pronta.', `<button class="btn sm" data-ivaula="m8a1">${ic('grad')}Diversificação</button> <button class="btn sm" data-goto="patrimonio:cart">${ic('pie')}Ver carteira</button>`]);
+  }
+  const metas = all('meta');
+  if (!metas.some(m => /reserva|emerg/i.test(m.nome || ''))) out.push(['umbrella', 'blue', 'Separe a reserva de emergência', 'Antes de renda variável, guarde de 6 a 12 meses de gastos em liquidez diária. Crie a meta para acompanhar.', `<button class="btn sm" data-act="meta-reserva">${ic('shield')}Criar meta da reserva</button>`]);
+  out.push(['chart', 'teal', `Selic em ${pct(IV_REF.selic)} (${IV_REF.data})`, 'Com juros altos, os pós-fixados (Tesouro Selic, CDB % do CDI) pagam bem no curto prazo. Para o longo prazo, prefixados e IPCA+ permitem travar taxas altas por anos, aceitando a oscilação até o vencimento.', `<button class="btn sm" data-ivaula="m2a1">${ic('grad')}Selic e CDI</button>`]);
+  return out;
+}
+function ivHoje(){
+  const i = ((ivDayIdx() + IVS.insOff) % INSIGHTS.length + INSIGHTS.length) % INSIGHTS.length, [it, itx, ia] = INSIGHTS[i];
+  const aulas = ivAulas(), done = ivDone(), nd = aulas.filter(a => done[a.id]).length, prox = aulas.find(a => !done[a.id]);
+  const pess = ivPessoal();
+  const atal = [['oferta', 'scale', 'blue', 'Analisar oferta', 'CDB, LCI, Tesouro'], ['acoes', 'trend', 'indigo', 'Checklist de ação', 'Posso comprar?'], ['fii', 'home', 'teal', 'Checklist de FII', 'Vale a pena?'], ['div', 'gift', 'orange', 'Dividendos', 'Renda passiva'], ['cripto', 'bolt', 'yellow', 'Cripto', 'Simular queda'], ['ferr', 'tool', 'purple', 'Ferramentas', 'Reserva, golpe, diário']];
+  return `<div class="dash"><div class="col">
+    <section class="card iv-ins"><div class="card-head"><span class="label">${ic('bulb')} Insight do dia · ${fmtD(today())}</span></div>
+      <h3 style="margin:4px 0 6px;font-size:19px">${esc(it)}</h3><p style="margin:0;line-height:1.5">${esc(itx)}</p>
+      <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-ivaula="${ia}">${ic('grad')}Ler a aula</button><button class="btn sm" data-ivact="ins-prev" aria-label="Insight anterior">${ic('left')}</button><button class="btn sm" data-ivact="ins-next">Outro insight${ic('chevron')}</button></div></section>
+    <section class="card"><div class="card-head"><h3>Escolinha do investidor</h3><button class="link" data-inv="curso">Ver curso${ic('chevron')}</button></div>
+      <div class="between small"><span>${nd} de ${aulas.length} aulas concluídas</span><b>${Math.round(nd / aulas.length * 100)}%</b></div>
+      <div class="iv-bar" style="margin:8px 0 12px"><i style="width:${nd / aulas.length * 100}%"></i></div>
+      ${prox ? `<div class="item" role="button" tabindex="0" data-ivaula="${prox.id}">${tile(prox.mod.icon, prox.mod.hue)}<div class="main"><div class="t">${esc(prox.t)}</div><div class="m">Próxima aula · ${esc(prox.mod.t)} · ${prox.min} min</div></div>${ic('chevron')}</div>` : `<div class="callout">Você concluiu o curso inteiro. Revise as aulas sempre que precisar.</div>`}</section>
+    <section class="card"><div class="card-head"><h3>Atalhos</h3></div><div class="iv-grid">${atal.map(([k, icn, h, t, m]) => `<button class="iv-tile" data-inv="${k}">${tile(icn, h)}<span><b>${t}</b><span class="small muted">${m}</span></span></button>`).join('')}</div></section>
+  </div><div class="col">
+    <section class="card"><div class="card-head"><h3>Para você</h3></div><div class="list">${pess.map(([icn, h, t, txt, btns]) => `<div class="item" style="align-items:flex-start">${tile(icn, h)}<div class="main"><div class="t">${t}</div><div class="m" style="line-height:1.45">${txt}</div><div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">${btns}</div></div></div>`).join('')}</div>
+      <p class="foot">Gerado a partir dos seus investimentos e metas cadastrados na Caderneta. Educativo, não é recomendação individual.</p></section>
+  </div></div>`;
+}
+
+/* ---------- Curso ---------- */
+function ivCurso(){
+  if (IVS.aula) return ivAula();
+  const done = ivDone(), aulas = ivAulas(), nd = aulas.filter(a => done[a.id]).length;
+  const openId = IVS.mod || (CURSO.find(m => m.aulas.some(a => !done[a.id])) || CURSO[0]).id;
+  return `<section class="card hero"><div class="card-head"><span class="label">${ic('grad')} Do iniciante ao investidor</span><span class="label">${CURSO.length} módulos · ${aulas.length} aulas</span></div>
+      <div class="big" style="font-size:30px">${Math.round(nd / aulas.length * 100)}% concluído</div><div class="iv-bar" style="margin-top:8px"><i style="width:${nd / aulas.length * 100}%"></i></div>
+      <p class="foot">Cada aula começa com uma historinha, depois mostra o nome de verdade, as regras e termina num quiz. Acerte o quiz para concluir a aula.</p></section>
+    ${CURSO.map((m, mi) => { const md = m.aulas.filter(a => done[a.id]).length, open = m.id === openId;
+      return `<section class="card"><button class="iv-modh" data-ivmod="${m.id}" aria-expanded="${open}">${tile(m.icon, m.hue)}<span style="flex:1;min-width:0;text-align:left"><b>${mi + 1}. ${esc(m.t)}</b><span class="small muted" style="display:block">${esc(m.sub)}</span></span><span class="small muted" style="white-space:nowrap">${md}/${m.aulas.length}</span></button>
+        <div class="iv-bar" style="margin:10px 0 0"><i style="width:${md / m.aulas.length * 100}%"></i></div>
+        ${open ? `<div class="list" style="margin-top:6px">${m.aulas.map((a, ai) => `<div class="item" role="button" tabindex="0" data-ivaula="${a.id}"><span class="tile" style="--hue:var(--h-${done[a.id] ? 'green' : 'gray'})">${done[a.id] ? ic('check') : `<b style="font-size:13px">${ai + 1}</b>`}</span><div class="main"><div class="t">${esc(a.t)}</div><div class="m">${a.min} min${done[a.id] ? ' · concluída' : ''}</div></div>${ic('chevron')}</div>`).join('')}</div>` : ''}</section>`; }).join('')}`;
+}
+function ivAula(){
+  const all = ivAulas(), idx = all.findIndex(a => a.id === IVS.aula), a = all[idx];
+  if (!a){ IVS.aula = null; return ivCurso(); }
+  const done = ivDone(), prev = all[idx - 1], next = all[idx + 1], q = IVS.quiz;
+  return `<div class="row" style="justify-content:space-between"><button class="link" data-ivact="aula-back">${ic('left')}Módulos</button><span class="small muted">Aula ${idx + 1} de ${all.length}</span></div>
+  <div class="dash"><div class="col">
+    <section class="card"><div class="item" style="padding:0">${tile(a.mod.icon, a.mod.hue)}<div class="main"><div class="m">${esc(a.mod.t)} · ${a.min} min${done[a.id] ? ' · <span class="pos">concluída</span>' : ''}</div><h2 style="margin:2px 0 0;font:700 24px/1.2 var(--f-d);letter-spacing:-.02em">${esc(a.t)}</h2></div></div></section>
+    <section class="card iv-hist"><div class="label" style="margin-bottom:6px">${ic('book')} Historinha</div><p style="margin:0;font-size:17px;line-height:1.6">${a.hist}</p></section>
+    <section class="card"><div class="label" style="margin-bottom:6px">${ic('bulb')} Agora com o nome de verdade</div><p style="margin:0;line-height:1.6">${a.real}</p></section>
+    <section class="card"><div class="label" style="margin-bottom:6px">${ic('list2')} A regra</div><ul class="iv-ul">${a.regra.map(r => `<li>${r}</li>`).join('')}</ul></section>
+  </div><div class="col">
+    <div class="banner warn">${ic('alert')}<span><b>Cuidado:</b> ${a.cuidado}</span></div>
+    ${a.onde ? `<div class="callout">${ic('search')} <b>Onde ver isso:</b> ${a.onde}</div>` : ''}
+    <section class="card"><div class="card-head"><h3>Quiz</h3>${done[a.id] ? '<span class="chip" style="color:var(--pos)">acertou</span>' : ''}</div>
+      ${a.quiz.map((z, zi) => { const ans = q[a.id + ':' + zi];
+        return `<p style="margin:0 0 8px;font-weight:600">${esc(z.q)}</p>${z.o.map((o, oi) => { const cls = ans === undefined ? '' : oi === z.c ? 'iv-ok' : oi === ans ? 'iv-no' : '';
+          return `<button class="iv-opt ${cls}" data-ivq="${a.id}:${zi}:${oi}">${esc(o)}</button>`; }).join('')}
+          ${ans !== undefined ? `<div class="iv-fb ${ans === z.c ? 'pos' : 'neg'}">${ans === z.c ? 'Isso mesmo.' : 'Ainda não.'} <span style="color:var(--ink)">${esc(z.e)}</span></div>` : ''}`; }).join('<hr class="iv-hr">')}
+      ${!done[a.id] ? `<button class="btn full" style="margin-top:12px" data-ivact="aula-done">${ic('check')}Marcar como concluída</button>` : `<button class="btn full" style="margin-top:12px" data-ivact="aula-undo">Marcar como não concluída</button>`}</section>
+    <div class="row" style="gap:8px">${prev ? `<button class="btn" style="flex:1" data-ivaula="${prev.id}">${ic('left')}Anterior</button>` : ''}${next ? `<button class="btn pri" style="flex:1" data-ivaula="${next.id}">Próxima aula${ic('chevron')}</button>` : ''}</div>
+  </div></div>`;
+}
+
+/* ---------- Analisar oferta + comparador de renda fixa ---------- */
+const OF_T = {
+  cdb:['CDB / RDB pós (% do CDI)','cdi',false,'fgc','%  do CDI'], cdbpre:['CDB prefixado','pre',false,'fgc','% ao ano'], cdbipca:['CDB IPCA+','ipca',false,'fgc','IPCA + % a.a.'],
+  lci:['LCI / LCA pós (% do CDI)','cdi',true,'fgc','% do CDI'], lcipre:['LCI / LCA prefixada','pre',true,'fgc','% ao ano'],
+  selic:['Tesouro Selic','selic',false,'gov','Selic + % a.a.'], tpre:['Tesouro Prefixado','pre',false,'gov','% ao ano'], tipca:['Tesouro IPCA+','ipca',false,'gov','IPCA + % a.a.'],
+  cri:['CRI / CRA pós (% do CDI)','cdi',true,'none','% do CDI'], deb:['Debênture incentivada IPCA+','ipca',true,'none','IPCA + % a.a.'], poup:['Poupança','poup',true,'fgc','']
+};
+const ivEval = (idx, taxa, isento, valor, dias) => { const s = settings(); return CALC.evaluate({aplicado:valor, idx, taxa, isento, inicio:today()}, s, addDays(today(), dias)); };
+const ivAA = (liq, valor, dias) => (Math.pow(liq / valor, 365 / Math.max(1, dias)) - 1) * 100;
+function ivOferta(){
+  const o = IVS.of, s = settings(), T = OF_T[o.tipo] || OF_T.cdb, [nome, idx, isento, gar, un] = T;
+  const valor = Math.max(1, ivNum(o.valor) || 0), dias = Math.max(1, Math.round(ivNum(o.dias) || 0)), taxa = ivNum(o.taxa) || 0, ir = CALC.irRate(dias);
+  const r = ivEval(idx, taxa, isento, valor, dias), aa = ivAA(r.liq, valor, dias);
+  let c = 'y', vt = 'Taxa média', vx = '', eq = null;
+  if (idx === 'cdi'){
+    eq = isento ? CALC.grossUp(taxa, dias) : taxa;
+    const diaria = o.liq === 'diaria';
+    if (diaria){ c = eq >= 100 ? 'g' : eq >= 95 ? 'y' : 'r'; }
+    else { c = eq >= 110 ? 'g' : eq >= 100 ? 'y' : 'r'; }
+    vx = isento ? `Isenta de IR: equivale a um CDB de <b>${pct(eq)} do CDI</b> neste prazo (IR do CDB seria ${pct(ir * 100)}).` : `Paga IR de ${pct(ir * 100)} sobre o rendimento neste prazo. Equivale a uma LCI/LCA de <b>${pct(taxa * (1 - ir))} do CDI</b>.`;
+    vx += diaria ? ' Para liquidez diária, a referência é 100% do CDI ou mais.' : ' Sem liquidez diária, espera-se pelo menos 100% a 110% do CDI.';
+  } else if (idx === 'pre'){
+    eq = isento ? taxa / (1 - ir) : taxa; c = eq >= s.cdi + 0.5 ? 'g' : eq >= s.cdi - 1 ? 'y' : 'r';
+    vx = `Taxa travada de ${pct(taxa)} ao ano${isento ? ` (isenta, equivale a ${pct(eq)} tributado)` : ''} contra um CDI de ${pct(s.cdi)} hoje. O prefixado ganha se os juros caírem e perde se os juros subirem.`;
+  } else if (idx === 'ipca'){
+    eq = isento ? taxa / (1 - ir) : taxa; c = eq >= 7 ? 'g' : eq >= 6 ? 'y' : 'r';
+    vx = `Ganho real de ${pct(taxa)} ao ano acima da inflação${isento ? ` (isento, equivale a IPCA + ${pct(eq)} tributado)` : ''}. Em 2026, IPCA + 7% ou mais é considerado uma taxa alta. Ótimo para a aposentadoria se você levar até o vencimento.`;
+  } else if (idx === 'selic'){
+    c = 'g'; vt = 'Referência segura'; vx = 'O Tesouro Selic é a régua da renda fixa: seguro, líquido no mesmo dia e quase sem oscilação. Ótimo para a reserva de emergência.';
+  } else if (idx === 'poup'){
+    c = s.cdi > 8.5 ? 'r' : 'y'; vx = s.cdi > 8.5 ? `Com Selic acima de 8,5%, a poupança rende 0,5% ao mês + TR (uns 6,2% ao ano), bem abaixo de um CDB de 100% do CDI (líquido ${pct(ivAA(ivEval('cdi', 100, false, valor, Math.max(dias, 31)).liq, valor, Math.max(dias, 31)))} ao ano).` : 'Com Selic baixa, a poupança rende 70% da Selic + TR.';
+  }
+  if (idx !== 'selic') vt = c === 'g' ? 'Taxa boa' : c === 'y' ? 'Taxa média' : 'Taxa fraca';
+  const av = [];
+  if (dias < 30) av.push(['r', `Resgate antes de 30 dias tem IOF: neste prazo ele leva ${brl(r.iof)} do rendimento.`]);
+  if ((o.tipo === 'lci' || o.tipo === 'lcipre') && dias < 180) av.push(['r', 'LCI e LCA têm carência mínima de 6 meses. Este prazo não é possível.']);
+  if (gar === 'fgc'){ const ja = ivNum(o.banco) || 0, tot = ja + r.bruto; av.push(tot > 250000 ? ['r', `Somando o que você já tem nesse banco (${brl0(ja)}), passaria de R$ 250 mil: ${brl0(tot - 250000)} ficariam fora do FGC.`] : ['g', `Coberto pelo FGC: com o que você já tem no banco, ficaria em ${brl0(tot)}, abaixo de R$ 250 mil.`]); }
+  if (gar === 'gov') av.push(['g', 'Garantido pelo Tesouro Nacional (não precisa de FGC).']);
+  if (gar === 'none') av.push(['r', 'Não tem FGC: se a empresa emissora tiver problemas, você pode perder. Prefira emissores grandes e com boa nota de crédito, e não concentre.']);
+  if (['cdb', 'cdbpre', 'cdbipca', 'lci', 'lcipre'].includes(o.tipo) && o.porte === 'pequeno') av.push(['y', 'Banco pequeno costuma pagar mais porque tem mais risco. Fique bem dentro do limite do FGC.']);
+  if (idx === 'cdi' && eq > 135) av.push(['r', `${pct(eq)} do CDI está muito acima do normal do mercado. Taxa alta demais costuma vir de emissor com dificuldade para captar dinheiro.`]);
+  if (['tpre', 'tipca', 'cdbpre', 'cdbipca', 'deb'].includes(o.tipo) || (o.tipo === 'lcipre')) av.push(['y', 'Marcação a mercado: se precisar vender antes do vencimento, o valor pode estar abaixo do aplicado. Só invista o que pode ficar até o fim.']);
+  if (o.liq === 'venc' && dias > 365 && idx !== 'selic') av.push(['y', `O dinheiro fica preso por ${(dias / 365).toFixed(1).replace('.', ',')} anos. Não use para a reserva de emergência.`]);
+  const cmp = [['Sua oferta', idx, taxa, isento, true], ['Tesouro Selic', 'selic', 0.05, false], ['CDB 100% do CDI', 'cdi', 100, false], ['CDB 110% do CDI', 'cdi', 110, false], ...(dias >= 180 ? [['LCI/LCA 90% do CDI', 'cdi', 90, true]] : []), ['Poupança', 'poup', 0, true]]
+    .map(([n, ix, tx, ise, me]) => { const rr = ivEval(ix, tx, ise, valor, dias); return {n, me:!!me, liq:rr.liq, gan:rr.liq - valor, aa:ivAA(rr.liq, valor, dias), ir:rr.ir + rr.iof}; }).sort((a, b) => b.liq - a.liq);
+  return `${ivBanner()}<div class="dash"><div class="col">
+    <section class="card"><div class="card-head"><h3>Dados da oferta</h3></div><div class="form">
+      ${ivInp('of', 'tipo', 'Tipo de investimento', {full:true, opts:Object.entries(OF_T).map(([k, v]) => [k, v[0]])})}
+      ${idx !== 'poup' ? ivInp('of', 'taxa', `Taxa (${un.trim()})`, {hint:idx === 'cdi' ? 'Ex.: 110 para 110% do CDI' : idx === 'selic' ? 'Ex.: 0,05 (o ágio sobre a Selic)' : idx === 'ipca' ? 'Só a parte fixa. Ex.: 7,2' : 'Ex.: 13,5'}) : ''}
+      ${ivInp('of', 'dias', 'Prazo (dias)', {hint:`${(dias / 30.42).toFixed(1).replace('.', ',')} meses · IR ${isento ? 'isento' : pct(ir * 100)}`})}
+      ${ivInp('of', 'valor', 'Valor (R$)')}
+      ${ivInp('of', 'liq', 'Quando posso sacar?', {opts:[['venc', 'Só no vencimento'], ['diaria', 'Liquidez diária']]})}
+      ${gar === 'fgc' ? ivInp('of', 'banco', 'Já tenho neste banco (R$)', {hint:'Para conferir o limite do FGC'}) : ''}
+      ${['cdb', 'cdbpre', 'cdbipca', 'lci', 'lcipre'].includes(o.tipo) ? ivInp('of', 'porte', 'Porte do banco', {opts:[['grande', 'Grande (Itaú, BB, Caixa...)'], ['medio', 'Médio'], ['pequeno', 'Pequeno / pouco conhecido']]}) : ''}
+    </div><p class="foot">Cálculo com CDI de ${pct(s.cdi)} e IPCA de ${pct(s.ipca)} ao ano (mude em Ajustes). Ainda dá para comparar até 3 ofertas lado a lado em Patrimônio > Onde investir.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="cmp-ofertas">${ic('compare')}Comparar 3 ofertas</button>${ivLink('Taxas do Tesouro hoje', 'https://www.tesourodireto.com.br')}</div></section>
+  </div><div class="col">
+    ${ivVerdict(c, vt, vx)}
+    <section class="card hero"><div class="card-head"><span class="label">Você recebe no fim · ${fmtD(addDays(today(), dias))}</span></div><div class="big">${money(r.liq)}</div>
+      <table class="mini" style="margin-top:6px"><tr><td>Rendimento bruto</td><td>${brl(r.rend)}</td></tr><tr><td>IR${r.iof ? ' + IOF' : ''}</td><td class="neg">− ${brl(r.ir + r.iof)}</td></tr><tr><td>Ganho líquido</td><td class="pos">${brl(r.liq - valor)}</td></tr><tr><td>Rentabilidade líquida ao ano</td><td>${ivPct(aa, 2)}</td></tr></table></section>
+    <section class="card"><div class="card-head"><h3>Pontos de atenção</h3></div>${av.map(([cc, t]) => `<div class="iv-crit">${ivDot(cc)}<div class="small" style="line-height:1.45">${t}</div></div>`).join('')}</section>
+    <section class="card"><div class="card-head"><h3>Comparador de renda fixa</h3><span class="label">${brl0(valor)} · ${dias} dias</span></div>
+      <table class="mini">${cmp.map((x, i) => `<tr${x.me ? ' class="iv-me"' : ''}><td><b>${i + 1}. ${esc(x.n)}</b><div class="small muted">${ivPct(x.aa, 2)} a.a. líquido · imposto ${brl0(x.ir)}</div></td><td>${brl(x.liq)}<div class="small ${x.gan >= 0 ? 'pos' : 'neg'}">${x.gan >= 0 ? '+' : ''}${brl0(x.gan)}</div></td></tr>`).join('')}</table>
+      <p class="foot">Todos no mesmo valor e prazo, já descontados IR e IOF. Tesouro Selic considerado com ágio de 0,05% a.a. (a custódia da B3 não entra na conta).</p></section>
+  </div></div>`;
+}
+
+/* ---------- Checklist de ações ---------- */
+function ivAcoes(){
+  const a = IVS.ac, n = k => ivNum(a[k]), crit = [];
+  const SI = 'Status Invest, página da ação: ';
+  if (a.lucro) crit.push([{sempre:'g', oscilou:'y', prejuizo:'r'}[a.lucro], 'Lucro nos últimos 5 anos', {sempre:'Lucro todo ano', oscilou:'Oscilou', prejuizo:'Teve prejuízo'}[a.lucro], {sempre:'Empresa que lucra sempre é como uma árvore saudável.', oscilou:'Lucro que sobe e desce: entenda o motivo (setor cíclico, crise, investimento).', prejuizo:'Prejuízo recente é sinal de alerta. Sem lucro, não há dividendo nem valorização sustentável.'}[a.lucro], SI + 'gráfico "Receitas e lucros"']);
+  if (n('pl') !== null){ const v = n('pl'); crit.push([v <= 0 ? 'r' : v <= 15 ? 'g' : v <= 25 ? 'y' : 'r', 'P/L', v.toLocaleString('pt-BR'), v <= 0 ? 'P/L negativo significa prejuízo.' : v <= 15 ? 'Preço razoável em relação ao lucro (cerca de ' + Math.round(v) + ' anos de lucro).' : v <= 25 ? 'Um pouco caro: só faz sentido se a empresa cresce bem.' : 'Caro: o mercado já espera muito crescimento.', SI + 'campo "P/L"']); }
+  if (n('pvp') !== null){ const v = n('pvp'); crit.push([v <= 0 ? 'r' : v <= 1.5 ? 'g' : v <= 3 ? 'y' : 'r', 'P/VP', v.toLocaleString('pt-BR'), v <= 0 ? 'Patrimônio negativo: a empresa deve mais do que tem.' : v <= 1.5 ? 'Preço perto do patrimônio da empresa.' : v <= 3 ? 'Mercado paga um prêmio sobre o patrimônio. Normal para empresas de alto ROE.' : 'Prêmio alto sobre o patrimônio. Compare com o setor.', SI + 'campo "P/VP"']); }
+  if (n('roe') !== null){ const v = n('roe'); crit.push([v >= 15 ? 'g' : v >= 10 ? 'y' : 'r', 'ROE', ivPct(v), v >= 15 ? 'Empresa eficiente: faz bem o dinheiro dos sócios render.' : v >= 10 ? 'Eficiência mediana.' : 'Rentabilidade baixa sobre o patrimônio.', SI + 'campo "ROE"']); }
+  if (a.banco) crit.push(['n', 'Dívida líquida/EBITDA', 'não se aplica', 'Para bancos e seguradoras, dívida faz parte do negócio. Olhe o ROE e a inadimplência no relatório.', '']);
+  else if (n('div') !== null){ const v = n('div'); crit.push([v < 0 ? 'g' : v <= 2 ? 'g' : v <= 3 ? 'y' : 'r', 'Dívida líquida/EBITDA', v.toLocaleString('pt-BR'), v < 0 ? 'Negativo: a empresa tem mais caixa do que dívida. Ótimo.' : v <= 2 ? 'Dívida confortável.' : v <= 3 ? 'Dívida no limite: acompanhe.' : 'Dívida pesada: se os juros sobem ou o lucro cai, aperta.', SI + 'campo "Dív. líquida/EBITDA"']); }
+  if (n('margem') !== null){ const v = n('margem'); crit.push([v >= 10 ? 'g' : v >= 5 ? 'y' : 'r', 'Margem líquida', ivPct(v), v >= 10 ? 'Sobram mais de 10 centavos de cada real vendido.' : v >= 5 ? 'Margem apertada: comum em varejo e atacado.' : 'Margem muito baixa: pouco espaço para erros.', SI + 'campo "M. Líquida"']); }
+  if (n('dy') !== null){ const v = n('dy'); crit.push([v > 12 ? 'y' : v >= 4 ? 'g' : 'n', 'Dividend Yield', ivPct(v), v > 12 ? 'Muito alto: confira se não foi um pagamento extra ou queda forte do preço.' : v >= 4 ? 'Boa pagadora de dividendos.' : 'DY baixo não é ruim: empresas em crescimento reinvestem o lucro.', SI + 'campo "D.Y"']); }
+  if (n('liq') !== null){ const v = n('liq'); crit.push([v >= 5 ? 'g' : v >= 1 ? 'y' : 'r', 'Liquidez diária', 'R$ ' + v.toLocaleString('pt-BR') + ' mi', v >= 5 ? 'Negociada todo dia em volume: fácil comprar e vender.' : v >= 1 ? 'Liquidez média.' : 'Pouca liquidez: pode ser difícil vender sem baixar o preço.', SI + 'campo "Liquidez média diária"']); }
+  const nr = crit.filter(x => x[0] === 'r').length, ny = crit.filter(x => x[0] === 'y').length;
+  let ver = '';
+  if (crit.length < 4) ver = `<div class="callout">Preencha pelo menos 4 itens para ver o resultado. Os números ficam na página da ação no ${ivLink('Status Invest', 'https://statusinvest.com.br')}.</div>`;
+  else if (a.lucro === 'prejuizo' || nr >= 2) ver = ivVerdict('r', 'Fique longe por enquanto', `${nr} ponto(s) ruim(ns). Não quer dizer que a empresa é ruim para sempre, mas os números de hoje não passam no filtro básico.`);
+  else if (nr === 1 || ny >= 3) ver = ivVerdict('y', 'Estude com mais cuidado', 'Tem pontos de atenção. Leia o último resultado trimestral (site de RI da empresa) e compare com concorrentes do setor antes de decidir.');
+  else ver = ivVerdict('g', 'Passa no filtro básico', 'Os números estão saudáveis. Próximos passos: entender o negócio, comparar com o setor, conferir o preço e respeitar o limite de 5% a 10% da carteira de ações por empresa.');
+  const preco = n('preco'), lpa = n('lpa'), vpa = n('vpa'), dm = n('dmed');
+  const gr = lpa > 0 && vpa > 0 ? Math.sqrt(22.5 * lpa * vpa) : null, bz = dm > 0 ? dm / 0.06 : null;
+  const cmpP = (v, nm) => v === null ? '' : `<tr><td>${nm}</td><td>${brl(v)}${preco ? `<div class="small ${v >= preco ? 'pos' : 'neg'}">${v >= preco ? 'acima' : 'abaixo'} do preço (${pctTxt((v / preco - 1) * 100, 0)})</div>` : ''}</td></tr>`;
+  return `${ivBanner()}<div class="dash"><div class="col">
+    <section class="card"><div class="card-head"><h3>Dados da ação</h3>${a.nome ? `<span class="chip">${esc(a.nome.toUpperCase())}</span>` : ''}</div><div class="form">
+      ${ivInp('ac', 'nome', 'Código (ticker)', {text:true, ph:'ABCD3'})}
+      ${ivInp('ac', 'lucro', 'Lucro nos últimos 5 anos', {opts:[['', 'Escolha'], ['sempre', 'Lucro todo ano'], ['oscilou', 'Oscilou, mas sem prejuízo'], ['prejuizo', 'Teve prejuízo']]})}
+      ${ivInp('ac', 'pl', 'P/L')}${ivInp('ac', 'pvp', 'P/VP')}${ivInp('ac', 'roe', 'ROE (%)')}${ivInp('ac', 'margem', 'Margem líquida (%)')}
+      ${ivInp('ac', 'div', 'Dív. líquida/EBITDA')}${ivInp('ac', 'dy', 'Dividend Yield (%)')}${ivInp('ac', 'liq', 'Liquidez diária (R$ milhões)')}
+      <label class="check full"><input id="iv-ac-banco" type="checkbox" ${a.banco ? 'checked' : ''}> É banco ou seguradora</label>
+    </div><p class="foot">Onde pego: digite o código no ${ivLink('Status Invest', 'https://statusinvest.com.br')}, ${ivLink('Investidor10', 'https://investidor10.com.br')} ou ${ivLink('Fundamentus', 'https://www.fundamentus.com.br')}. Os nomes dos campos aparecem em cada item ao lado.</p>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" data-ivact="ac-clear">${ic('undo')}Limpar</button><button class="btn sm" data-ivaula="m5a3">${ic('grad')}Aula: indicadores</button></div></section>
+    <section class="card"><div class="card-head"><h3>Preço justo (estimativa)</h3></div><div class="form">${ivInp('ac', 'preco', 'Preço atual (R$)')}${ivInp('ac', 'lpa', 'LPA (lucro por ação)')}${ivInp('ac', 'vpa', 'VPA (valor patrimonial por ação)')}${ivInp('ac', 'dmed', 'Dividendo médio por ação, 5 anos (R$)')}</div>
+      ${gr !== null || bz !== null ? `<table class="mini" style="margin-top:8px">${cmpP(gr, 'Preço justo de Graham')}${cmpP(bz, 'Preço teto de Bazin (6%)')}</table>` : ''}
+      <p class="foot">Graham = √(22,5 × LPA × VPA), para empresas lucrativas e estáveis. Bazin = dividendo médio ÷ 6%, para boas pagadoras. São pontos de partida, não garantia: empresas de crescimento quase nunca aparecem baratas por esses métodos.</p></section>
+  </div><div class="col">${ver}
+    ${crit.length ? `<section class="card"><div class="card-head"><h3>Item por item</h3></div>${crit.map(x => ivCrit(...x)).join('')}<p class="foot">Legenda: ${['g', 'y', 'r', 'n'].map(k => `${ivDot(k)} ${IV_LBL[k]}`).join(' · ')}. Compare sempre com empresas do mesmo setor.</p></section>` : ''}
+    <section class="card"><div class="card-head"><h3>Antes de clicar em comprar</h3></div><ul class="iv-ul"><li>Eu sei explicar como essa empresa ganha dinheiro?</li><li>A reserva de emergência está pronta?</li><li>Esse dinheiro pode ficar 5 anos ou mais investido?</li><li>Esta ação vai ser no máximo 5% a 10% das minhas ações?</li><li>Anotei o motivo da compra no Diário de decisões?</li></ul></section>
+  </div></div>`;
+}
+
+/* ---------- Checklist de FII ---------- */
+function ivFii(){
+  const f = IVS.fii, n = k => ivNum(f[k]), crit = [], tij = f.tipo === 'tijolo' || f.tipo === 'hibrido', pap = f.tipo === 'papel';
+  const SI = 'Status Invest, página do FII: ', I10 = 'Investidor10, página do FII: ', RG = 'Relatório gerencial do fundo';
+  if (n('pvp') !== null){ const v = n('pvp'); crit.push([v < 0.85 ? 'y' : v <= 1.05 ? 'g' : v <= 1.15 ? 'y' : 'r', 'P/VP', v.toLocaleString('pt-BR'), v < 0.85 ? 'Desconto grande. Pode ser oportunidade ou problema (vacância, inquilino saindo, calote nos CRIs). Investigue o motivo.' : v <= 1.05 ? 'Preço perto do valor patrimonial: preço justo.' : v <= 1.15 ? 'Um pouco acima do valor patrimonial.' : 'Você estaria pagando bem mais que o valor dos ativos.', SI + 'campo "P/VP"']); }
+  if (n('dy') !== null){ const v = n('dy'); crit.push([v > 14 ? 'y' : v >= 8 ? 'g' : 'y', 'Dividend Yield (12 meses)', ivPct(v), v > 14 ? 'Muito alto: confira se é recorrente. Em FII de papel pode indicar CRIs arriscados.' : v >= 8 ? 'Rendimento dentro do esperado para FIIs com juros altos.' : 'Rendimento baixo para o momento. Compare com fundos parecidos e com o CDI líquido.', SI + 'campo "Dividend Yield"']); }
+  if (f.estab) crit.push([{estavel:'g', variou:'y', caiu:'r'}[f.estab], 'Rendimento nos últimos 12 meses', {estavel:'Estável', variou:'Variou', caiu:'Caindo'}[f.estab], {estavel:'Renda previsível, como um aluguel certinho.', variou:'Oscila mês a mês: comum em FIIs de papel atrelados ao IPCA.', caiu:'Rendimento caindo merece explicação no relatório gerencial.'}[f.estab], SI + 'gráfico "Histórico de dividendos"']);
+  if (tij && n('vac') !== null){ const v = n('vac'); crit.push([v < 10 ? 'g' : v <= 20 ? 'y' : 'r', 'Vacância física', ivPct(v), v < 10 ? 'Quase todos os imóveis alugados.' : v <= 20 ? 'Vacância moderada: acompanhe.' : 'Muitos imóveis vazios: menos aluguel entrando.', I10 + '"Vacância"']); }
+  if (f.tipo !== 'fof' && n('nativos') !== null){ const v = n('nativos'); crit.push(pap ? [v >= 20 ? 'g' : v >= 8 ? 'y' : 'r', 'Número de CRIs', String(v), v >= 20 ? 'Dívidas bem espalhadas.' : v >= 8 ? 'Diversificação média.' : 'Poucos CRIs: um calote pesa muito.', RG] : [v >= 5 ? 'g' : v >= 2 ? 'y' : 'r', 'Número de imóveis', String(v), v >= 5 ? 'Bem diversificado.' : v >= 2 ? 'Poucos imóveis: cada um pesa bastante.' : 'Monoativo: se o único inquilino sair, o rendimento pode ir a zero.', SI + '"Imóveis" / ' + RG]); }
+  if (tij && n('inq') !== null){ const v = n('inq'); crit.push([v < 25 ? 'g' : v <= 50 ? 'y' : 'r', 'Maior inquilino (% da receita)', ivPct(v, 0), v < 25 ? 'Receita espalhada entre inquilinos.' : v <= 50 ? 'Concentração relevante num inquilino.' : 'Dependência alta de um só inquilino.', RG]); }
+  if (n('liq') !== null){ const v = n('liq'); crit.push([v >= 1000 ? 'g' : v >= 300 ? 'y' : 'r', 'Liquidez diária', 'R$ ' + v.toLocaleString('pt-BR') + ' mil', v >= 1000 ? 'Fácil de comprar e vender.' : v >= 300 ? 'Liquidez média.' : 'Pouca liquidez: pode ser difícil vender.', SI + 'campo "Liquidez média diária"']); }
+  if (n('cot') !== null){ const v = n('cot'); crit.push([v < 100 ? 'r' : v >= 5000 ? 'g' : 'y', 'Número de cotistas', v.toLocaleString('pt-BR'), v < 100 ? 'Com menos de 100 cotistas os rendimentos perdem a isenção de IR.' : v >= 5000 ? 'Fundo grande e conhecido.' : 'Fundo menor: acompanhe mais de perto.', SI + 'campo "Nº de cotistas"']); }
+  const nr = crit.filter(x => x[0] === 'r').length, ny = crit.filter(x => x[0] === 'y').length;
+  let ver;
+  if (crit.length < 4) ver = `<div class="callout">Preencha pelo menos 4 itens para ver o resultado.</div>`;
+  else if (nr >= 2) ver = ivVerdict('r', 'Fique longe por enquanto', `${nr} ponto(s) ruim(ns). Existem muitos FIIs com números melhores.`);
+  else if (nr === 1 || ny >= 3) ver = ivVerdict('y', 'Estude com mais cuidado', 'Leia os 3 últimos relatórios gerenciais e compare com 2 ou 3 fundos do mesmo segmento antes de decidir.');
+  else ver = ivVerdict('g', 'Passa no filtro básico', 'Números saudáveis. Confira a gestora, os contratos (prazo e reajuste) e respeite um limite por fundo, como 10% a 15% da parte de FIIs.');
+  const preco = n('preco'), rend = n('rend');
+  const extra = preco && rend ? `<section class="card"><div class="card-head"><h3>Renda deste FII</h3></div><table class="mini"><tr><td>A cada R$ 1.000 investidos</td><td>${brl(1000 / preco * rend)}/mês</td></tr><tr><td>Rendimento mensal / preço</td><td>${ivPct(rend / preco * 100, 2)} ao mês</td></tr><tr><td>Número mágico</td><td>${Math.ceil(preco / rend).toLocaleString('pt-BR')} cotas</td></tr><tr><td>Investimento até o número mágico</td><td>${brl0(Math.ceil(preco / rend) * preco)}</td></tr></table><p class="foot">Número mágico: a partir dessa quantidade de cotas, o rendimento do mês compra uma cota nova sozinho. Rendimento de FII para pessoa física é isento de IR (fundos com 100 cotistas ou mais, negociados na bolsa). Lucro na venda paga 20%.</p></section>` : '';
+  return `${ivBanner()}<div class="dash"><div class="col">
+    <section class="card"><div class="card-head"><h3>Dados do FII</h3>${f.nome ? `<span class="chip">${esc(f.nome.toUpperCase())}</span>` : ''}</div><div class="form">
+      ${ivInp('fii', 'nome', 'Código', {text:true, ph:'ABCD11'})}
+      ${ivInp('fii', 'tipo', 'Tipo', {opts:[['tijolo', 'Tijolo (imóveis)'], ['papel', 'Papel (CRIs)'], ['hibrido', 'Híbrido'], ['fof', 'Fundo de fundos']]})}
+      ${ivInp('fii', 'preco', 'Preço da cota (R$)')}${ivInp('fii', 'rend', 'Último rendimento (R$ por cota)')}
+      ${ivInp('fii', 'pvp', 'P/VP')}${ivInp('fii', 'dy', 'Dividend Yield 12 meses (%)')}
+      ${ivInp('fii', 'estab', 'Rendimento em 12 meses', {opts:[['', 'Escolha'], ['estavel', 'Estável'], ['variou', 'Variou'], ['caiu', 'Caindo']]})}
+      ${tij ? ivInp('fii', 'vac', 'Vacância física (%)') : ''}
+      ${f.tipo !== 'fof' ? ivInp('fii', 'nativos', pap ? 'Número de CRIs' : 'Número de imóveis') : ''}
+      ${tij ? ivInp('fii', 'inq', 'Maior inquilino (% da receita)') : ''}
+      ${ivInp('fii', 'liq', 'Liquidez diária (R$ mil)')}${ivInp('fii', 'cot', 'Número de cotistas')}
+    </div><p class="foot">Onde pego: ${ivLink('Status Invest', 'https://statusinvest.com.br/fundos-imobiliarios')} e ${ivLink('Investidor10', 'https://investidor10.com.br/fiis/')} na página do fundo. Inquilinos e contratos ficam no relatório gerencial mensal (link "Relatórios" na página do fundo).</p>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" data-ivact="fii-clear">${ic('undo')}Limpar</button><button class="btn sm" data-ivaula="m4a3">${ic('grad')}Aula: analisar FII</button></div></section>
+    ${extra}
+  </div><div class="col">${ver}
+    ${crit.length ? `<section class="card"><div class="card-head"><h3>Item por item</h3></div>${crit.map(x => ivCrit(...x)).join('')}<p class="foot">Legenda: ${['g', 'y', 'r'].map(k => `${ivDot(k)} ${IV_LBL[k]}`).join(' · ')}.</p></section>` : ''}
+    <section class="card"><div class="card-head"><h3>Melhor momento para comprar</h3></div><ul class="iv-ul"><li>Aporte todo mês; reforce quando um bom fundo estiver com P/VP abaixo de 1 sem motivo ruim.</li><li>Juros subindo costumam derrubar o preço das cotas; juros caindo costumam valorizar.</li><li>Prefira fundo bom com desconto a fundo ruim muito barato.</li><li>Misture tijolo e papel e não passe de 10% a 15% da parte de FIIs num só fundo.</li></ul></section>
+  </div></div>`;
+}
+
+/* ---------- Dividendos ---------- */
+const DV_N = {mensal:12, trimestral:4, semestral:2, anual:1, irregular:null};
+function ivDiv(){
+  const d = IVS.dv, preco = ivNum(d.preco), prov = ivNum(d.prov), qtd = ivNum(d.qtd), alvo = ivNum(d.alvo), np = DV_N[d.freq];
+  const dy = preco && prov ? prov / preco * 100 : null;
+  const res = dy ? `<section class="card hero"><div class="card-head"><span class="label">Dividend Yield (12 meses)</span></div><div class="big">${ivPct(dy, 2)}</div>
+      <table class="mini" style="margin-top:6px">
+        ${np ? `<tr><td>Por pagamento (${d.freq})</td><td>${brl(prov / np)} por ${d.tipo === 'fii' ? 'cota' : 'ação'}</td></tr>` : `<tr><td>Frequência</td><td>irregular</td></tr>`}
+        ${qtd ? `<tr><td>Com ${qtd.toLocaleString('pt-BR')} ${d.tipo === 'fii' ? 'cotas' : 'ações'}</td><td>${brl(prov * qtd)}/ano</td></tr><tr><td>Média por mês</td><td>${brl(prov * qtd / 12)}</td></tr><tr><td>Valor investido hoje</td><td>${brl0(preco * qtd)}</td></tr>` : ''}
+        ${alvo ? `<tr><td>Para ${brl0(alvo)}/mês com este DY</td><td>${brl0(alvo * 12 / (dy / 100))}</td></tr><tr><td>Quantidade necessária</td><td>${Math.ceil(alvo * 12 / prov).toLocaleString('pt-BR')} ${d.tipo === 'fii' ? 'cotas' : 'ações'}</td></tr>` : ''}
+        ${d.freq === 'mensal' ? `<tr><td>Número mágico</td><td>${Math.ceil(preco / (prov / 12)).toLocaleString('pt-BR')} ${d.tipo === 'fii' ? 'cotas' : 'ações'}</td></tr>` : ''}
+      </table>
+      ${dy > (d.tipo === 'fii' ? 14 : 12) ? `<div class="banner warn" style="margin-top:10px">${ic('alert')}<span>DY muito alto. Confira se não foi um pagamento extraordinário ou queda forte no preço (armadilha do DY).</span></div>` : ''}
+      <p class="foot">Conta: proventos dos últimos 12 meses ÷ preço. Usa o passado, então não é garantia de que o próximo ano vai pagar igual.</p></section>`
+    : `<section class="card">${emptyBox('gift', 'orange', 'Preencha o preço e quanto o ativo pagou nos últimos 12 meses para ver o DY e a renda.')}</section>`;
+  return `${ivBanner()}<div class="dash"><div class="col">
+    <section class="card"><div class="card-head"><h3>Calculadora de dividendos</h3></div><div class="form">
+      ${ivInp('dv', 'tipo', 'É um', {opts:[['fii', 'Fundo imobiliário'], ['acao', 'Ação']]})}
+      ${ivInp('dv', 'freq', 'Paga com que frequência?', {opts:[['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['semestral', 'Semestral'], ['anual', 'Anual'], ['irregular', 'Irregular']]})}
+      ${ivInp('dv', 'preco', 'Preço hoje (R$)')}${ivInp('dv', 'prov', 'Pagou nos últimos 12 meses (R$ por unidade)', {hint:'Soma de todos os proventos do período'})}
+      ${ivInp('dv', 'qtd', 'Quantas eu tenho (opcional)')}${ivInp('dv', 'alvo', 'Renda que eu quero (R$/mês)')}
+    </div><p class="foot">Onde pego: na página do ativo no ${ivLink('Status Invest', 'https://statusinvest.com.br')} ou ${ivLink('Investidor10', 'https://investidor10.com.br')}, seção de proventos ou dividendos. Some os valores com data de pagamento nos últimos 12 meses.</p></section>
+    <section class="card"><div class="card-head"><h3>Como saber se paga mensal, trimestral ou anual?</h3></div><ul class="iv-ul">
+      <li>Abra o <b>histórico de proventos</b> dos últimos 3 a 5 anos e veja os meses dos pagamentos.</li>
+      <li>12 pagamentos por ano = mensal (quase todos os FIIs). 4 por ano = trimestral. 2 = semestral. 1 = anual.</li>
+      <li>Muitas empresas pagam parte como <b>JCP</b>, que chega com 15% de IR já descontado.</li>
+      <li>Datas: <b>data-com</b> (último dia para ter e receber), <b>data ex</b> (dia seguinte, quem compra não recebe) e <b>data de pagamento</b> (quando cai o dinheiro).</li>
+      <li>O que você recebeu de verdade aparece na ${ivLink('Área do Investidor da B3', 'https://www.investidor.b3.com.br')}.</li></ul></section>
+  </div><div class="col">${res}
+    <section class="card"><div class="card-head"><h3>Imposto sobre proventos (${IV_REF.data})</h3></div><table class="mini">
+      <tr><td>Dividendos de ações</td><td>isentos até R$ 50 mil/mês por empresa</td></tr><tr><td>Acima de R$ 50 mil/mês da mesma empresa</td><td>10% retido</td></tr>
+      <tr><td>JCP</td><td>15% retido</td></tr><tr><td>Rendimentos de FII (100+ cotistas, na bolsa)</td><td>isentos</td></tr></table>
+      <p class="foot">Regra da Lei 15.270/2025, em vigor desde jan/2026. Renda total acima de R$ 600 mil por ano entra numa tributação mínima anual.</p>
+      <button class="btn sm" data-ivaula="m6a1">${ic('grad')}Aula: dividendos e JCP</button></section>
+  </div></div>`;
+}
+
+/* ---------- Cripto ---------- */
+function ivCripto(){
+  const s = settings(), c = IVS.cr, sum = typeof invSummary === 'function' ? invSummary() : {lq:0};
+  const pat = ivNum(c.pat) ?? Math.round(sum.lq || 0), p = Math.min(100, Math.max(0, ivNum(c.pct) || 0)), q = ivNum(c.queda) || 0;
+  const val = pat * p / 100, perda = val * q / 100, depois = pat - perda;
+  const lim = {conservador:[2, 'até 2%'], moderado:[5, 'até 5%'], arrojado:[10, 'até 10%']}[s.perfil] || [5, 'até 5% (perfil moderado, como referência)'];
+  return `${ivBanner()}<div class="dash"><div class="col">
+    <section class="card"><div class="card-head"><h3>Simulador de queda</h3></div><div class="form">
+      ${ivInp('cr', 'pat', 'Patrimônio investido (R$)', {hint:sum.lq ? `Seus investimentos na Caderneta: ${brl0(sum.lq)}` : 'Valor total investido'})}
+      <label class="f full">Quanto em cripto: <b style="color:var(--ink)">${ivPct(p, 0)}</b><input id="iv-cr-pct" type="range" min="0" max="30" step="1" value="${p}" style="padding:0;background:none"></label>
+      ${ivInp('cr', 'queda', 'Se cair', {opts:[[30, '30% (queda comum)'], [50, '50% (queda forte)'], [70, '70% (como em 2018 e 2022)'], [85, '85% (pior caso histórico)']]})}
+    </div>
+      <table class="mini" style="margin-top:8px"><tr><td>Valor em cripto</td><td>${brl0(val)}</td></tr><tr><td>Perda na queda</td><td class="neg">− ${brl0(perda)}</td></tr><tr><td>Patrimônio depois</td><td>${brl0(depois)}</td></tr><tr><td>Impacto no total</td><td class="${perda / Math.max(1, pat) > 0.05 ? 'neg' : ''}">− ${ivPct(perda / Math.max(1, pat) * 100, 1)}</td></tr></table>
+      ${p > lim[0] ? `<div class="banner warn" style="margin-top:10px">${ic('alert')}<span>Acima da referência para o seu perfil (${lim[1]}). Se essa queda fosse tirar o seu sono, diminua a fatia.</span></div>` : `<div class="callout" style="margin-top:10px">Dentro da referência para o seu perfil (${lim[1]}). Pergunta-chave: você ficaria tranquilo vendo ${brl0(perda)} sumirem por um tempo?</div>`}
+    </section>
+    <section class="card"><div class="card-head"><h3>Antes de comprar Bitcoin</h3></div><ul class="iv-ul">
+      <li>A reserva de emergência está completa?</li><li>A viagem do ano e outros objetivos curtos estão protegidos em renda fixa?</li><li>É dinheiro de longo prazo (5 anos ou mais)?</li><li>Você entende que ele pode cair 70% e levar anos para voltar?</li><li>Vai comprar aos poucos, todo mês, e não tudo de uma vez?</li></ul>
+      <button class="btn sm" data-ivaula="m7a1">${ic('grad')}Começar o módulo de cripto</button></section>
+  </div><div class="col">
+    <section class="card"><div class="card-head"><h3>3 jeitos de investir</h3></div><div class="list">
+      <div class="item" style="align-items:flex-start">${tile('trend', 'green')}<div class="main"><div class="t">ETF de cripto na B3 <span class="chip">mais simples</span></div><div class="m">Compra pela corretora, como uma ação (códigos terminados em 11). Sem senhas especiais. Taxa do fundo e 15% de IR sobre o lucro na venda.</div></div></div>
+      <div class="item" style="align-items:flex-start">${tile('bank', 'blue')}<div class="main"><div class="t">Exchange brasileira</div><div class="m">Você tem a moeda de verdade, guardada pela empresa. Vendas de até R$ 35 mil por mês são isentas. Ative a verificação em duas etapas.</div></div></div>
+      <div class="item" style="align-items:flex-start">${tile('lock', 'orange')}<div class="main"><div class="t">Carteira própria (autocustódia)</div><div class="m">Você é o seu próprio banco. Perdeu as 12 ou 24 palavras, perdeu tudo. Para quem já tem experiência.</div></div></div></div></section>
+    <section class="card"><div class="card-head"><h3>Imposto e declaração (${IV_REF.data})</h3></div><table class="mini">
+      <tr><td>Exchange brasileira, vendas até R$ 35 mil/mês</td><td>isento</td></tr><tr><td>Acima disso (sobre o lucro)</td><td>15% a 22,5%</td></tr>
+      <tr><td>Exchange estrangeira</td><td>15% ao ano, sem isenção</td></tr><tr><td>ETF de cripto na B3</td><td>15% na venda</td></tr>
+      <tr><td>Declarar em Bens e Direitos</td><td>a partir de R$ 5 mil por tipo</td></tr></table>
+      <p class="foot">DARF código 4600 até o último dia útil do mês seguinte. As exchanges informam a Receita pela DeCripto desde jul/2026. Regras podem mudar; confira antes de vender.</p></section>
+    <div class="banner warn">${ic('shield')}<span><b>Nunca</b> passe as suas palavras de recuperação para ninguém. Promessa de rendimento garantido com cripto é golpe. Use o Detector de golpe em Ferramentas.</span></div>
+  </div></div>`;
+}
+
+/* ---------- Ferramentas ---------- */
+const BC_Q = ['Eu entendo como este investimento ganha dinheiro.', 'Eu sei quanto posso perder e aceito.', 'Sei quando consigo o dinheiro de volta (liquidez e prazo).', 'Ele combina com o prazo do meu objetivo.', 'Minha reserva de emergência está pronta.'];
+const GP_Q = ['Promete rendimento garantido e alto', 'Tem pressa: "só hoje", "últimas vagas"', 'Você ganha bônus por indicar amigos', 'Pede para pagar por PIX para uma pessoa física', 'A empresa não aparece como autorizada na CVM ou no Banco Central', 'Pede sua senha, código ou as 12 palavras', 'Usa foto de famoso ou "lucro de print"', 'Não explica de onde vem o lucro'];
+function ivFerr(){
+  const s = settings(), r = IVS.rs, t = today();
+  const despM = typeof monthTotals === 'function' ? [1, 2, 3].map(i => monthTotals(mAdd(ym(t), -i)).s).reduce((a, b) => a + b, 0) / 3 : 0;
+  const gasto = ivNum(r.gasto) ?? (despM > 0 ? Math.round(despM) : 3000), meses = {servidor:4, clt:6, variavel:12, filhos:9}[r.sit] || 6, alvo = gasto * meses, tenho = ivNum(r.tenho) || 0;
+  const bc = BC_Q.filter((_, i) => IVS.bc[i]).length, gp = GP_Q.filter((_, i) => IVS.gp[i]).length;
+  const q = (IVS.dic.q || '').trim().toLowerCase(), dic = DIC.filter(([k, v]) => !q || (k + ' ' + v).toLowerCase().includes(q));
+  const dia = (ivDoc().diario || []).slice().sort((a, b) => (b.data || '') < (a.data || '') ? -1 : 1);
+  return `<div class="dash"><div class="col">
+    <section class="card"><div class="card-head"><h3>${ic('target')} Teste de perfil</h3></div>${s.perfil ? `<div class="big" style="font-size:28px">${PERFIS[s.perfil][0]}</div><p class="small muted" style="margin:4px 0 8px">Sugestão de divisão: ${Object.entries(PERFIS[s.perfil][1]).filter(([, v]) => v).map(([k, v]) => `${CLS[k][0]} ${v}%`).join(' · ')}</p>` : '<p class="small muted" style="margin:0 0 8px">4 perguntas para descobrir quanto sobe-e-desce você aguenta.</p>'}<button class="btn sm ${s.perfil ? '' : 'pri'}" data-act="perfil">${s.perfil ? 'Refazer o teste' : 'Fazer o teste'}</button></section>
+    <section class="card"><div class="card-head"><h3>${ic('umbrella')} Calculadora da reserva</h3></div><div class="form">
+      ${ivInp('rs', 'gasto', 'Gasto mensal (R$)', {ph:String(gasto), hint:despM > 0 ? `Média dos últimos 3 meses na Caderneta: ${brl0(despM)}` : ''})}
+      ${ivInp('rs', 'sit', 'Sua situação', {opts:[['servidor', 'Servidor público (renda muito estável)'], ['clt', 'CLT (carteira assinada)'], ['filhos', 'CLT com dependentes'], ['variavel', 'Autônomo / renda variável']]})}
+      ${ivInp('rs', 'tenho', 'Já tenho guardado com liquidez diária (R$)')}</div>
+      <table class="mini" style="margin-top:8px"><tr><td>Meses recomendados</td><td>${meses}</td></tr><tr><td>Reserva ideal</td><td><b>${brl0(alvo)}</b></td></tr><tr><td>${tenho >= alvo ? 'Sobra para outros objetivos' : 'Falta'}</td><td class="${tenho >= alvo ? 'pos' : 'neg'}">${brl0(Math.abs(alvo - tenho))}</td></tr></table>
+      <p class="foot">Onde guardar: Tesouro Selic ou CDB de banco sólido com liquidez diária a 100% do CDI ou mais.</p><button class="btn sm" data-act="meta-reserva">${ic('shield')}Criar meta da reserva</button></section>
+    <section class="card"><div class="card-head"><h3>${ic('list2')} Antes de comprar: 5 perguntas</h3></div>${BC_Q.map((x, i) => `<label class="check" style="margin:8px 0;font-size:14.5px"><input id="iv-bc-${i}" type="checkbox" ${IVS.bc[i] ? 'checked' : ''}> ${x}</label>`).join('')}
+      ${ivVerdict(bc === 5 ? 'g' : bc >= 3 ? 'y' : 'r', bc === 5 ? 'Pode seguir com calma' : bc >= 3 ? 'Ainda falta entender algo' : 'Não compre ainda', bc === 5 ? 'Você respondeu sim a tudo. Anote o motivo no Diário de decisões.' : `${5 - bc} pergunta(s) sem resposta. Volte quando conseguir dizer sim para todas.`)}</section>
+    <section class="card"><div class="card-head"><h3>${ic('shield')} Detector de golpe</h3></div><p class="small muted" style="margin:0">Marque o que a oferta tem:</p>${GP_Q.map((x, i) => `<label class="check" style="margin:8px 0;font-size:14.5px"><input id="iv-gp-${i}" type="checkbox" ${IVS.gp[i] ? 'checked' : ''}> ${x}</label>`).join('')}
+      ${ivVerdict(gp === 0 ? 'g' : gp === 1 ? 'y' : 'r', gp === 0 ? 'Nenhum sinal marcado' : gp === 1 ? 'Um sinal de alerta' : `${gp} sinais: muito provável que seja golpe`, gp === 0 ? 'Mesmo assim, confira se a empresa é autorizada no Portal do Investidor da CVM.' : 'Não transfira dinheiro. Consulte a CVM e o Banco Central e converse com alguém de confiança antes.')}
+      <div style="margin-top:8px">${ivLink('Consultar na CVM', 'https://www.gov.br/investidor')}</div></section>
+  </div><div class="col">
+    <section class="card"><div class="card-head"><h3>${ic('doc')} Diário de decisões</h3><button class="btn sm pri" data-ivact="dia-new">${ic('plus')}Anotar</button></div>
+      ${dia.length ? `<div class="list">${dia.map(x => { const rev = x.revisar && x.revisar <= t; return `<div class="item" role="button" tabindex="0" data-ivdia="${x.id}">${tile({comprar:'plus', vender:'undo', manter:'clock', nao:'x'}[x.acao] || 'doc', {comprar:'green', vender:'red', manter:'blue', nao:'gray'}[x.acao] || 'gray')}<div class="main"><div class="t">${esc(x.ativo || 'Sem nome')}${rev ? '<span class="chip" style="color:var(--warn)">revisar</span>' : ''}</div><div class="m">${esc({comprar:'Comprar', vender:'Vender', manter:'Manter', nao:'Não comprar'}[x.acao] || '')} · ${fmtD(x.data)}${x.motivo ? ' · ' + esc(x.motivo.slice(0, 70)) : ''}</div></div>${ic('chevron')}</div>`; }).join('')}</div>`
+        : '<p class="small muted" style="margin:0">Antes de comprar ou vender, anote o motivo e o que você espera. Na hora da queda, releia: o motivo continua valendo? Isso evita decisões por emoção.</p>'}</section>
+    <section class="card"><div class="card-head"><h3>${ic('book')} Dicionário fácil</h3><span class="label">${DIC.length} termos</span></div>
+      <input id="iv-dic-q" class="inp" type="search" placeholder="Buscar: P/VP, come-cotas, FGC" value="${esc(IVS.dic.q)}">
+      <div class="list" style="margin-top:6px">${(q ? dic : dic.slice(0, 8)).map(([k, v]) => `<div class="item" style="padding:9px 0"><div class="main"><div class="t" style="font-size:14.5px">${esc(k)}</div><div class="m">${esc(v)}</div></div></div>`).join('') || '<p class="small muted">Nenhum termo encontrado.</p>'}</div>
+      ${!q ? `<p class="foot">Mostrando 8 de ${DIC.length}. Busque para ver os outros.</p>` : ''}</section>
+    <section class="card"><div class="card-head"><h3>${ic('calendar')} Agenda do Imposto de Renda</h3></div><table class="mini iv-agenda">
+      <tr><td>Todo mês</td><td>DARF até o último dia útil do mês seguinte a vendas com lucro: ações (vendas acima de R$ 20 mil), FIIs, ETFs e cripto (vendas acima de R$ 35 mil)</td></tr>
+      <tr><td>Fev</td><td>Bancos e corretoras liberam os informes de rendimentos</td></tr>
+      <tr><td>Mar a mai</td><td>Declaração anual (o prazo costuma terminar no fim de maio). Use a pré-preenchida</td></tr>
+      <tr><td>Mai e nov</td><td>Come-cotas dos fundos de renda fixa e multimercado</td></tr>
+      <tr><td>Dez</td><td>Fazer aporte no PGBL (se fizer a declaração completa) e revisar a carteira</td></tr></table>
+      <button class="btn sm" style="margin-top:8px" data-goto="planejar:ir">${ic('receipt')}Ver o IR na Caderneta</button></section>
+    <section class="card"><div class="card-head"><h3>${ic('target')} Metas por objetivo</h3></div><p class="small muted" style="margin:0 0 10px">Um pote para cada objetivo: reserva, viagem anual e aposentadoria.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-goto="patrimonio:metas">${ic('target')}Minhas metas</button><button class="btn sm" data-goto="planejar:apos">${ic('chart')}Aposentadoria</button><button class="btn sm" data-goto="patrimonio:reco">${ic('bulb')}Onde investir</button></div></section>
+  </div></div>`;
+}
+function ivDiaForm(x){
+  const isNew = !x;
+  x = x || {id:'d' + Date.now().toString(36), data:today(), acao:'comprar'};
+  const fields = [{k:'ativo', label:'Ativo', ph:'Ex.: ABCD11, Tesouro IPCA+ 2035'}, {k:'acao', label:'Decisão', type:'select', options:[['comprar', 'Comprar'], ['vender', 'Vender'], ['manter', 'Manter'], ['nao', 'Não comprar']]},
+    {k:'data', label:'Data', type:'date'}, {k:'revisar', label:'Revisar em', type:'date'},
+    {k:'motivo', label:'Por que estou fazendo isso?', type:'textarea', full:true}, {k:'espero', label:'O que eu espero que aconteça?', type:'textarea', full:true},
+    {k:'sair', label:'Quando eu mudaria de ideia?', type:'textarea', full:true, ph:'Ex.: se a vacância passar de 20% ou o lucro cair 2 anos seguidos'}];
+  openSheet({title:isNew ? 'Nova anotação' : 'Anotação', fields, data:x, saveLabel:'Salvar',
+    onSave:v => { if (!v.ativo) return 'Informe o ativo.'; const L = (ivDoc().diario || []).filter(d => d.id !== x.id); L.push({...x, ...v}); ivSave({diario:L}); },
+    onDelete:isNew ? null : () => { ivSave({diario:(ivDoc().diario || []).filter(d => d.id !== x.id)}); }});
+}
+
+/* ---------- Fontes ---------- */
+function ivFontes(){
+  const cats = Object.keys(FONTES), cur = cats.includes(IVS.fs) ? IVS.fs : cats[0];
+  const ONDE = [['P/L, P/VP, ROE, margem, DY de ações', 'Status Invest ou Investidor10 → página da ação'], ['Dívida líquida/EBITDA, LPA, VPA', 'Status Invest → página da ação → indicadores'], ['Lucro dos últimos anos', 'Status Invest → "Receitas e lucros"'], ['P/VP, DY, cotistas de FII', 'Status Invest → página do FII'], ['Vacância de FII', 'Investidor10 → página do FII'], ['Inquilinos e contratos', 'Relatório gerencial mensal do fundo'], ['Datas e histórico de proventos', 'Agenda de dividendos (Status Invest ou Investidor10)'], ['Proventos que você recebeu', 'Área do Investidor da B3'], ['Taxas do Tesouro', 'tesourodireto.com.br'], ['Selic, CDI e projeções', 'Banco Central (Boletim Focus)'], ['Preço do Bitcoin', 'CoinGecko']];
+  return `<div class="dash"><div class="col">
+    <section class="card"><div class="card-head"><h3>${ic('compass')} Onde pego esse dado?</h3></div>
+      <div class="iv-chips">${cats.map(k => `<button class="iv-chip ${k === cur ? 'on' : ''}" data-ivfs="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+      <div class="list" style="margin-top:6px">${FONTES[cur].map(([n, d, u]) => `<div class="item" style="align-items:flex-start"><div class="main"><div class="t">${esc(n)}</div><div class="m">${esc(d)}</div>${u ? `<div style="margin-top:4px">${ivLink(u.replace(/^https?:\/\/(www3?\.)?/, '').replace(/\/$/, '').slice(0, 42), u)}</div>` : ''}</div></div>`).join('')}</div></section>
+  </div><div class="col">
+    <section class="card"><div class="card-head"><h3>Cada número, seu lugar</h3></div><table class="mini">${ONDE.map(([a, b]) => `<tr><td>${a}</td><td style="white-space:normal;text-align:right">${b}</td></tr>`).join('')}</table>
+      <p class="foot">Sites como esses vendem planos pagos e "carteiras recomendadas". Use os dados gratuitos e desconfie de promessas de ganho.</p></section>
+  </div></div>`;
+}
+
+/* ---------- Eventos ---------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-inv],[data-ivaula],[data-ivact],[data-ivq],[data-ivmod],[data-ivdia],[data-ivfs]');
+  if (!el) return;
+  if (el.dataset.inv){ UI.tab = 'investir'; UI.inv = el.dataset.inv; if (UI.inv === 'curso') IVS.aula = null; render(); scrollTo(0, 0); return; }
+  if (el.dataset.ivaula){ UI.tab = 'investir'; UI.inv = 'curso'; IVS.aula = el.dataset.ivaula; const m = CURSO.find(x => x.aulas.some(a => a.id === IVS.aula)); if (m) IVS.mod = m.id; render(); scrollTo(0, 0); return; }
+  if (el.dataset.ivmod){ IVS.mod = IVS.mod === el.dataset.ivmod ? '__none' : el.dataset.ivmod; render(); return; }
+  if (el.dataset.ivfs){ IVS.fs = el.dataset.ivfs; render(); return; }
+  if (el.dataset.ivdia){ const x = (ivDoc().diario || []).find(d => d.id === el.dataset.ivdia); if (x) ivDiaForm(x); return; }
+  if (el.dataset.ivq){ const [aid, zi, oi] = el.dataset.ivq.split(':'); const key = aid + ':' + zi; if (IVS.quiz[key] !== undefined && IVS.quiz[key] === ivAulas().find(a => a.id === aid).quiz[+zi].c) return;
+    IVS.quiz[key] = +oi; const a = ivAulas().find(x => x.id === aid); const allOk = a.quiz.every((z, i) => IVS.quiz[aid + ':' + i] === z.c);
+    if (allOk && !ivDone()[aid]){ ivSave({done:{...ivDone(), [aid]:today()}}); toast('Aula concluída'); } else render(); return; }
+  const act = el.dataset.ivact;
+  if (act === 'ins-next'){ IVS.insOff++; render(); }
+  else if (act === 'ins-prev'){ IVS.insOff--; render(); }
+  else if (act === 'aula-back'){ IVS.aula = null; render(); scrollTo(0, 0); }
+  else if (act === 'aula-done'){ ivSave({done:{...ivDone(), [IVS.aula]:today()}}); toast('Aula concluída'); }
+  else if (act === 'aula-undo'){ const d = {...ivDone()}; delete d[IVS.aula]; ivSave({done:d}); }
+  else if (act === 'ac-clear'){ Object.keys(IVS.ac).forEach(k => IVS.ac[k] = k === 'banco' ? false : ''); render(); }
+  else if (act === 'fii-clear'){ Object.keys(IVS.fii).forEach(k => IVS.fii[k] = k === 'tipo' ? 'tijolo' : ''); render(); }
+  else if (act === 'dia-new') ivDiaForm(null);
+});
+let ivT;
+const ivOnInput = e => {
+  const id = e.target.id || ''; if (!id.startsWith('iv-')) return;
+  const [, g, k] = id.split('-'); if (!IVS[g]) return;
+  const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  IVS[g][k] = v;
+  clearTimeout(ivT);
+  if (e.type === 'change' && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox')) render();
+  else ivT = setTimeout(render, e.target.type === 'range' ? 60 : 450);
+};
+document.addEventListener('input', ivOnInput);
+document.addEventListener('change', ivOnInput);
+
+</script>
+</body></html>
