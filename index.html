@@ -1248,13 +1248,16 @@ function formTx(t, opts = {}){
           if (!sel.dataset.b){ sel.dataset.b = '1'; sel.addEventListener('change', e => { if (e.isTrusted) fatMan = sel.value; }); }
           if (sig !== fatSig){
             fatSig = sig; const hoje = today();
-            const pref = fatMan && fatDiff(auto, fatMan) >= -1 ? fatMan : isNew && FAT_LAST[cid] && FAT_LAST[cid] > auto ? FAT_LAST[cid] : auto;
-            const keys = [...new Set([-1, 0, 1, 2, 3].map(k => mAdd(auto, k)).concat(pref))].sort();
-            sel.innerHTML = keys.map(k => { const fd = CALC.faturaDates(cc, k), st = FIN.faturaStatus(FIN.fatura(cc, k, TX()), hoje), tag = k === auto ? 'pela data da compra' : st === 'paga' ? 'paga' : hoje >= fd.close ? 'já fechada' : ''; return `<option value="${k}">${monthShort(k)} · vence ${fmtD(fd.due).replace(/ \d{4}$/, '')}${tag ? ` (${tag})` : ''}</option>`; }).join('');
+            let aberta = CALC.faturaOf(cc, hoje).key; for (let g = 0; g < 24 && (CALC.faturaDates(cc, aberta).close <= hoje || FIN.faturaStatus(FIN.fatura(cc, aberta, TX()), hoje) === 'paga'); g++) aberta = mAdd(aberta, 1);
+            const sug = isNew && aberta > auto ? aberta : auto;
+            const pref = fatMan && fatDiff(auto, fatMan) >= -1 ? fatMan : isNew && FAT_LAST[cid] && FAT_LAST[cid] > sug ? FAT_LAST[cid] : sug;
+            const fim = [mAdd(auto, 3), mAdd(aberta, 4), pref].sort().pop(), keys = [];
+            for (let k = mAdd(auto, -1); k <= fim && keys.length < 40; k = mAdd(k, 1)) keys.push(k);
+            sel.innerHTML = keys.map(k => { const fd = CALC.faturaDates(cc, k), st = FIN.faturaStatus(FIN.fatura(cc, k, TX()), hoje), tag = k === auto ? 'pela data' : st === 'paga' ? 'paga' : hoje >= fd.close ? 'fechada' : k === aberta ? 'aberta agora' : ''; return `<option value="${k}">${monthShort(k)} · vence ${fmtD(fd.due).replace(/ \d{4}$/, '')}${tag ? ` (${tag})` : ''}</option>`; }).join('');
             sel.value = pref;
           }
           const h = document.querySelector('#w-fatSel .hint'), k = sel.value, off = fatDiff(auto, k);
-          if (h) h.innerHTML = off === 0 ? 'Fatura certa pela data da compra. Já fechou? Escolha a próxima.' : `Vai para a fatura de <b>${monthShort(k)}</b>${parc ? ' (e as parcelas seguem a partir dela)' : ''}, não na de ${monthShort(auto)}.`;
+          if (h) h.innerHTML = off === 0 ? 'Fatura pela data da compra. Já fechou? Escolha outra.' : `Vai para a fatura de <b>${monthShort(k)}</b>${parc ? ' (e as parcelas seguem a partir dela)' : ''}, não na de ${monthShort(auto)}.`;
         }
       }
       const vh = document.querySelector('#w-valor .hint'); if (vh) vh.textContent = parc ? (v.vmodo === 'parcela' ? 'Valor de cada parcela' : 'Valor total da compra') : v.fixo ? 'Valor de cada mês' : '';
@@ -4717,7 +4720,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '20';
+const APP_VERSION = '20.1';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
