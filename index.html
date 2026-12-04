@@ -4720,7 +4720,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '20.1';
+const APP_VERSION = '20.2';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
@@ -4774,11 +4774,14 @@ function fabAction(){
   formTx();
 }
 $('#fab').addEventListener('click', fabAction);
+// Só fecha a janela tocando fora dela se o toque COMEÇOU fora (arrastar a seleção de um campo para fora não fecha mais).
+let DOWN_T = null;
+document.addEventListener('pointerdown', e => { DOWN_T = e.target; }, true);
 document.addEventListener('click', async e => {
   if (e.target.closest('a[href]')) return;
   const el = e.target.closest('[data-tab],[data-goto],[data-act],[data-edit],[data-din],[data-pat],[data-trip],[data-close],[data-chkdel],[data-horiz],[data-payfat],[data-fat],[data-settle],[data-aporte],[data-paydiv],[data-mil],[data-ttab],[data-pend],[data-clube],[data-vrec],[data-addday],[data-impall],[data-vtab],[data-orc],[data-cen],[data-oitchk],[data-wprice],[data-credit],[data-camptr],[data-plan],[data-calday],[data-fh],[data-flx],[data-divrec],[data-divall],[data-divtrip],[data-vcs],[data-acerto],[data-acdel],[data-chkmodel],[data-cpflim],[data-ruledel],[data-irano],[data-rec],[data-mkrec],[data-invmov],[data-invconf],[data-progres],[data-fatquit],[data-fatdel],[data-regime],[data-payfat]');
   if (!el) return;
-  if (el.dataset.close !== undefined){ if (e.target === el || el.tagName === 'BUTTON') closeSheet(); return; }
+  if (el.dataset.close !== undefined){ if ((e.target === el && DOWN_T === el) || el.tagName === 'BUTTON') closeSheet(); return; }
   if (el.dataset.tab){ UI.tab = el.dataset.tab; if (UI.tab !== 'viagens'){ UI.tripId = null; UI.orcId = null; } render(); scrollTo(0,0); return; }
   if (el.dataset.goto){ const [tab, sub] = el.dataset.goto.split(':'); UI.tab = tab; if (tab !== 'viagens' || sub){ UI.tripId = null; UI.orcId = null; } if (sub){ if (tab==='dinheiro') UI.din = sub; if (tab==='patrimonio') UI.pat = sub; if (tab==='planejar') UI.plan = sub; if (tab==='pontos') UI.mil = sub; if (tab==='viagens') UI.vtab = sub; if (tab==='investir'){ UI.inv = sub; if (typeof IVS !== 'undefined') IVS.aula = null; } } render(); scrollTo(0,0); return; }
   if (el.dataset.plan){ UI.plan = el.dataset.plan; render(); return; }
