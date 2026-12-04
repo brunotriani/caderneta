@@ -191,6 +191,15 @@ details summary{list-style:none} details summary::-webkit-details-marker{display
 
 /* Cartão de crédito ilustrado (cores fixas sobre fundo escuro, legível nos dois temas) */
 .cc-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.fm-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px}.fm{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+.fm th,.fm td{padding:10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line,#2c2c2e)}.fm th{font-size:12px;color:var(--muted);font-weight:600}.fm th small{display:block;font-weight:400;font-size:10.5px}
+.fm td:first-child,.fm th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}.fm .cur{background:color-mix(in srgb,var(--ink) 5%,var(--card));font-weight:600}
+.fm td[data-fat]{cursor:pointer}.fm td[data-fat]:hover{text-decoration:underline}.fm .z{color:var(--muted);opacity:.6}.fm .pg{color:var(--muted)}.fm tr.tot td{font-weight:700;border-bottom:0;font-size:15px}
+.fm .dot,.lim .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:middle}
+.lim{padding:10px 0;border-bottom:1px solid var(--line,#2c2c2e)}.lim:last-child{border:0}.lim .lt{display:flex;justify-content:space-between;align-items:center;gap:8px}.lim .pct{font-size:12.5px;font-weight:600}
+.lim .bar{height:8px;background:var(--card-2);border-radius:6px;margin:8px 0 6px;overflow:hidden}.lim .bar i{display:block;height:100%;border-radius:6px}
+.lim .lm{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px;flex-wrap:wrap}.lim .lm b{color:var(--ink);font-weight:600}.lim.tot{border-top:1px solid var(--line,#2c2c2e);margin-top:4px}
+@media (max-width:640px){.lim .lm .u,.lim .lm .l{display:none}.fm th,.fm td{padding:9px 8px;font-size:13px}.cr-h .label{display:none}.cr-mini .stat b{font-size:15px;white-space:nowrap}.cr-mini .stat .label{font-size:11px}}
 @media (min-width:1000px){.cc-grid{grid-template-columns:minmax(0,380px) minmax(0,1fr);align-items:start}}
 .ccard{position:relative;aspect-ratio:1.586;width:100%;max-width:400px;border-radius:20px;padding:18px 20px;color:#fff;background:linear-gradient(140deg,var(--c1),var(--c2));display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;box-shadow:0 10px 30px rgb(0 0 0 / .18)}
 .ccard::after{content:"";position:absolute;inset:-40% -20% auto auto;width:70%;aspect-ratio:1;border-radius:50%;background:rgb(255 255 255 / .07)}
@@ -1030,11 +1039,46 @@ function dinContas(){
     <p class="foot" style="margin:0">Saldo atual = saldo inicial + entradas pagas − saídas pagas desde a data do saldo inicial. Lançamentos previstos só mexem no saldo quando você marca como pago.</p>`;
 }
 const CC = [['#30333B','#0C0D10'],['#4F46E5','#1E1B4B'],['#0F766E','#04302C'],['#BE123C','#40061A'],['#0369A1','#0A2540'],['#7C3AED','#2A0E5F']];
+// Resumo dos cartões: faturas de todos os cartões mês a mês (com total) + limites em barra. Cartão cancelado não entra no limite.
+const limCor = p => p < .3 ? 'var(--h-green)' : p < .7 ? 'var(--h-orange)' : 'var(--h-red)';
+function cartResumo(cards, txs, t){
+  const ativos = cards.filter(c => c.ativo !== false), N = 6;
+  if (!cards.length) return '';
+  const atuais = ativos.length ? ativos.map(c => CALC.faturaOf(c, t).key) : [ym(t)];
+  let ini = atuais.sort()[0];
+  const atrasadas = cards.flatMap(c => FIN.faturasDoCartao(c, txs).filter(f => f.pend > 0 && f.key < ini && f.key >= mAdd(ini, -3)).map(f => f.key)).sort();
+  if (atrasadas.length) ini = atrasadas[0];
+  const meses = Array.from({length:N + (atrasadas.length ? fatDiff(atrasadas[0], atuais[0]) : 0)}, (_, i) => mAdd(ini, i)).slice(0, 9);
+  const linhas = cards.map((c, idx) => { const fs = FIN.faturasDoCartao(c, txs); return {c, idx, atual: c.ativo === false ? null : CALC.faturaOf(c, t).key, vals: meses.map(m => fs.find(f => f.key === m) || null)}; })
+    .filter(l => l.c.ativo !== false || l.vals.some(f => f && f.pend > 0));
+  const tots = meses.map((m, i) => linhas.reduce((s, l) => s + (l.vals[i]?.total || 0), 0));
+  const cur = atuais[0], ci = meses.indexOf(cur);
+  const cell = (l, f, i) => !f || f.total <= 0 ? `<td class="${i === ci ? 'cur ' : ''}z">—</td>` : `<td class="${i === ci ? 'cur' : ''}${f.pend <= 0.004 ? ' pg' : ''}" data-fat="${l.c.id}|${f.key}" title="${f.pend <= 0.004 ? 'Paga' : 'Abrir fatura'}">${f.pend <= 0.004 ? '✓ ' : ''}${fmtQ(f.total)}</td>`;
+  const tabela = `<section class="card"><div class="card-head cr-h"><h3>Faturas por mês</h3><span class="label">toque num valor para abrir a fatura</span></div>
+    <div class="fm-wrap"><table class="fm"><tr><th>Cartão</th>${meses.map((m, i) => `<th class="${i === ci ? 'cur' : ''}">${cap(monthShort(m))}${i === ci ? '<small>atual</small>' : ''}</th>`).join('')}</tr>
+    ${linhas.map(l => `<tr><td><span class="dot" style="background:${CC[l.idx % CC.length][0]}"></span>${esc(l.c.nome)}${l.c.ativo === false ? ' <span class="chip">cancelado</span>' : ''}</td>${l.vals.map((f, i) => cell(l, f, i)).join('')}</tr>`).join('')}
+    <tr class="tot"><td>Total</td>${tots.map((v, i) => `<td class="${i === ci ? 'cur' : ''}">${v > 0 ? brl(v) : '—'}</td>`).join('')}</tr></table></div>
+    <p class="note" style="margin-top:8px">Cada coluna é o mês em que a fatura vence, com parcelas e fixos. ✓ = fatura paga.</p></section>`;
+  const lims = ativos.filter(c => +c.limite > 0).map(c => { const lim = +c.limite, disp = FIN.limiteDisp(c, txs); return {c, lim, disp, used: lim - disp}; });
+  const limRow = (nome, cor, lim, used, disp, tot) => { const p = lim ? Math.max(0, used) / lim : 0; return `<div class="lim${tot ? ' tot' : ''}"><div class="lt"><span><span class="dot" style="background:${cor}"></span><b>${esc(nome)}</b></span><span class="pct" style="color:${limCor(p)}">${(p * 100).toFixed(1).replace('.', ',')}% usado</span></div>
+    <div class="bar"><i style="width:${Math.min(100, Math.max(1.5, p * 100))}%;background:${limCor(p)}"></i></div>
+    <div class="lm"><span class="u">Usado <b>${brl(Math.max(0, used))}</b></span><span>Disponível <b>${brl(disp)}</b></span><span class="l">Limite <b>${brl0(lim)}</b></span><span class="d" style="display:none">de ${brl0(lim)}</span></div></div>`; };
+  const tl = lims.reduce((s, x) => s + x.lim, 0), tu = lims.reduce((s, x) => s + x.used, 0);
+  const canc = cards.filter(c => c.ativo === false && FIN.faturasDoCartao(c, txs).some(f => f.pend > 0));
+  const limites = lims.length ? `<section class="card"><div class="card-head cr-h"><h3>Limites</h3><span class="label">usado = tudo que ainda vai ser cobrado, inclusive parcelas</span></div>
+    ${lims.map(x => limRow(x.c.nome, CC[cards.indexOf(x.c) % CC.length][0], x.lim, x.used, x.disp)).join('')}${lims.length > 1 ? limRow('Todos os cartões', 'var(--ink)', tl, tu, tl - tu, true) : ''}
+    ${canc.length ? `<p class="note" style="margin-top:8px">${canc.map(c => esc(c.nome)).join(', ')}: cancelado, só as faturas em aberto aparecem acima. O limite não conta mais.</p>` : ''}</section>` : '';
+  const prox = tots.slice(Math.max(0, ci)).reduce((s, v) => s + v, 0);
+  const mini = `<div class="stats3 cr-mini"><div class="card stat"><span class="label">Fatura atual (${monthShort(cur)})</span><b>${brl(ci >= 0 ? tots[ci] : 0)}</b><small>todos os cartões</small></div><div class="card stat"><span class="label">Próximos ${meses.length - Math.max(0, ci)} meses</span><b>${brl(prox)}</b><small>já lançado</small></div><div class="card stat"><span class="label">Limite livre</span><b>${brl(tl - tu)}</b><small>${tl ? Math.round(tu / tl * 100) + '% usado' : ''}</small></div></div>`;
+  return mini + tabela + limites;
+}
 function dinCartoes(){
   const txs = TX(), t = today(), cards = all('cartao');
   if (!cards.length) return `<section class="card">${emptyBox('card','indigo','Cadastre seus cartões com dia de fechamento e vencimento. Cada compra cai sozinha na fatura certa, inclusive as parceladas.', '<button class="btn pri sm" data-act="add-cartao">Cadastrar cartão</button>')}</section>`;
-  return `<div class="actions"><button class="btn pri sm" data-act="add-cartao">${ic('plus')}Cartão</button></div>` + cards.map((c, idx) => {
+  return `<div class="actions"><button class="btn pri sm" data-act="add-cartao">${ic('plus')}Cartão</button></div>` + cartResumo(cards, txs, t) + cards.map((c, idx) => {
     const fs = FIN.faturasDoCartao(c, txs), disp = FIN.limiteDisp(c, txs), lim = +c.limite || 0, used = lim - disp, pu = lim ? used/lim : 0;
+    if (c.ativo === false){ const aberto = fs.reduce((s, f) => s + f.pend, 0), [c1, c2] = CC[idx % CC.length]; return `<div class="cc-grid"><div class="ccard" role="button" tabindex="0" data-edit="cartao" data-id="${c.id}" style="--c1:${c1};--c2:${c2};opacity:.75" aria-label="Editar ${esc(c.nome)}"><div class="cc-top"><div><div class="cc-name">${esc(c.nome)}</div><div class="cc-sub">${esc(c.inst||'')} · cancelado</div></div><span class="cc-chipimg"></span></div><div class="cc-mid"><div class="cc-label">${aberto > 0 ? 'Ainda falta pagar' : 'Tudo pago'}</div><div class="cc-val">${brl(aberto)}</div></div><div class="cc-foot"><span>Limite não conta mais</span><span>Vence dia ${c.vence}</span></div></div>
+      <section class="card"><div class="card-head"><h3>Faturas em aberto</h3></div>${fs.filter(f => f.pend > 0).length ? `<div class="list">${fs.filter(f => f.pend > 0).map(f => `<div class="item" role="button" tabindex="0" data-fat="${c.id}|${f.key}">${tile('calendar', f.due < t ? 'red' : 'indigo')}<div class="main"><div class="t">${monthShort(f.key)}</div><div class="m">vence ${fmtD(f.due)}</div></div><div class="amt">${brl(f.pend)}</div></div>`).join('')}</div>` : '<p class="note">Nenhuma fatura em aberto. Pode apagar o cartão se quiser.</p>'}</section></div>`; }
     const atual = CALC.faturaOf(c, t).key, [c1, c2] = CC[idx % CC.length];
     const show = fs.filter(f => f.key >= addMonths(atual+'-01', -2).slice(0,7) || f.pend > 0).slice(0, 8);
     const fAtual = fs.find(f => f.key === atual);
@@ -1398,7 +1442,7 @@ function formCartao(c){
     {k:'ptsProg', label:'Pontos do cartão vão para', type:'select', options:[['','Não acumula pontos'], ...progOptions()], full:true},
     {k:'ptsTaxa', label:'Pontos ganhos', type:'number', hint:'Ex.: 2,2 por dólar ou 1 por real'}, {k:'ptsUnid', label:'Por', type:'select', options:[['dolar','Dólar gasto'],['real','Real gasto']]},
     {k:'ptsCot', label:'Cotação do dólar usada (R$)', type:'number', def:5.5}, {k:'ptsDias', label:'Dias para os pontos caírem', type:'number', def:0, hint:'Após pagar a fatura'},
-    {k:'ativo', label:'Cartão ativo', type:'check'},
+    {k:'ativo', label:'Cartão ativo (desmarque se cancelou: as faturas em aberto continuam, mas o limite deixa de contar)', type:'check'},
   ];
   openSheet({title: isNew?'Novo cartão':'Editar cartão', onInput: v => { ['ptsTaxa','ptsUnid','ptsDias'].forEach(k => showF(k, !!v.ptsProg)); showF('ptsCot', !!v.ptsProg && v.ptsUnid === 'dolar'); }, fields, data:{...c, ativo:c.ativo!==false},
     extra:'<p class="note">Compras feitas no dia do fechamento ou depois vão para a fatura seguinte. Com pontos configurados, ao pagar a fatura inteira a Caderneta lança o acúmulo no programa sozinha.</p>',
@@ -4726,7 +4770,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '20.3';
+const APP_VERSION = '21';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
