@@ -1186,6 +1186,9 @@ function closeSheet(){ $('#sheet').innerHTML = ''; SHEET = null; }
 
 const contaOpts = () => all('conta').filter(c=>c.ativo!==false).sort((a,b)=>a.nome.localeCompare(b.nome)).map(c=>[c.id, c.nome]);
 const ondeOpts = () => [...contaOpts().map(([id,n]) => ['c:'+id, n]), ...all('cartao').filter(c=>c.ativo!==false).map(c => ['k:'+c.id, 'Cartão ' + c.nome]), ['', 'Sem conta definida']];
+// Fatura escolhida à mão (ex.: a de dezembro já fechou, lançar na de janeiro). Lembra a escolha por cartão enquanto o app está aberto.
+const FAT_LAST = {};
+const fatDiff = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number); return (y2 * 12 + m2) - (y1 * 12 + m1); };
 function formTx(t, opts = {}){
   const isNew = !t || !!opts.draft; const s = settings();
   t = {tipo:'saida', data:today(), pago:true, pag:'Pix', ...(t||{})};
@@ -1205,6 +1208,7 @@ function formTx(t, opts = {}){
     {k:'contaDest', label:'Para a conta', type:'select', options:contaOpts(), hidden:true},
     {k:'pag', label:'Forma de pagamento', type:'select', options:PAY},
     {k:'pago', label:'Já foi pago/recebido (desmarque se é previsto)', type:'check'},
+    {k:'fatSel', label:'Lançar na fatura de', type:'select', options:[], hint:'&nbsp;'},
     ...(invAtivos().length && !t.aplicarTx ? [{k:'aplicarEm', label:'Quando receber, aplicar em', type:'select', options:[['', 'Não aplicar'], ...invAtivos().filter(i => !i.moeda || i.moeda === 'BRL').map(i => [i.id, i.nome])], full:true}, {k:'aplicarValor', label:'Quanto aplicar (R$)', type:'number', hint:'Em branco: o valor todo'}] : []),
     ...(isNew ? [
       {k:'fixo', label:'Repete todo mês (salário, aluguel, assinatura, plano de celular)', type:'check'},
@@ -1223,6 +1227,8 @@ function formTx(t, opts = {}){
     : !isNew && t.grupo && t.parc === 'fixo' ? `<div class="callout" style="margin-top:10px">Este lançamento foi repetido por 12 meses.<div class="actions" style="margin-top:8px"><button class="btn sm pri" data-act="fixo-to-rec">${ic('repeat')}Transformar em fixo sem data para acabar</button></div></div>`
     : !isNew && t.grupo ? `<div class="note" style="margin-top:8px">Este lançamento faz parte de um grupo (${esc(t.parc||'')}).</div>` : '') + '<div id="tx-prev" class="callout" style="margin-top:10px" hidden></div>';
   if (recT || (t.grupo && t.parc === 'fixo')) UI.txEdit = t.id;
+  let fatMan = !isNew && t.fatFix ? t.fatura : '', fatSig = '';
+  const fatOn = v => String(v.onde).startsWith('k:') && v.tipo === 'saida' && !(isNew && v.fixo) && !recT;
   openSheet({title: isNew ? 'Novo lançamento' : 'Editar lançamento', fields, data, extra,
     onDelete: isNew ? null : () => { { const apl = t.aplicarTx && get(t.aplicarTx); if (apl && !apl.pago) del(apl.id); } if (recT) return recEnd(recT, t.data); if (t.grupo){ const fut = TX().filter(x => x.grupo === t.grupo && x.data >= t.data).map(x=>x.id); delMany(fut); } else del(t.id); },
     deleteLabel: recT ? 'Encerrar a partir deste mês' : !isNew && t.grupo ? 'Apagar esta e as seguintes' : 'Apagar',
@@ -1236,13 +1242,28 @@ function formTx(t, opts = {}){
         { const ra = $('#f-recAuto'); if (ra && v.pag === 'Débito automático' && SHEET.lastPag !== v.pag){ ra.checked = true; v.recAuto = true; } SHEET.lastPag = v.pag; }
         showF('parcelas', !tr && v.tipo === 'saida' && !v.fixo); showF('vmodo', parc); showF('parcIni', parc);
       }
+      { const on = fatOn(v), sel = $('#f-fatSel'); showF('fatSel', on);
+        if (on && sel){
+          const cid = String(v.onde).slice(2), cc = get(cid), auto = CALC.faturaOf(cc, v.data || today()).key, sig = cid + auto;
+          if (!sel.dataset.b){ sel.dataset.b = '1'; sel.addEventListener('change', e => { if (e.isTrusted) fatMan = sel.value; }); }
+          if (sig !== fatSig){
+            fatSig = sig; const hoje = today();
+            const pref = fatMan && fatDiff(auto, fatMan) >= -1 ? fatMan : isNew && FAT_LAST[cid] && FAT_LAST[cid] > auto ? FAT_LAST[cid] : auto;
+            const keys = [...new Set([-1, 0, 1, 2, 3].map(k => mAdd(auto, k)).concat(pref))].sort();
+            sel.innerHTML = keys.map(k => { const fd = CALC.faturaDates(cc, k), st = FIN.faturaStatus(FIN.fatura(cc, k, TX()), hoje), tag = k === auto ? 'pela data da compra' : st === 'paga' ? 'paga' : hoje >= fd.close ? 'já fechada' : ''; return `<option value="${k}">${monthShort(k)} · vence ${fmtD(fd.due).replace(/ \d{4}$/, '')}${tag ? ` (${tag})` : ''}</option>`; }).join('');
+            sel.value = pref;
+          }
+          const h = document.querySelector('#w-fatSel .hint'), k = sel.value, off = fatDiff(auto, k);
+          if (h) h.innerHTML = off === 0 ? 'Fatura certa pela data da compra. Já fechou? Escolha a próxima.' : `Vai para a fatura de <b>${monthShort(k)}</b>${parc ? ' (e as parcelas seguem a partir dela)' : ''}, não na de ${monthShort(auto)}.`;
+        }
+      }
       const vh = document.querySelector('#w-valor .hint'); if (vh) vh.textContent = parc ? (v.vmodo === 'parcela' ? 'Valor de cada parcela' : 'Valor total da compra') : v.fixo ? 'Valor de cada mês' : '';
       const pv = $('#tx-prev');
       if (pv){
         let txt = '';
         if (parc && +v.valor > 0){
           const ini = Math.min(n, Math.max(1, Math.floor(+v.parcIni || 1))), vp = v.vmodo === 'parcela' ? +v.valor : +v.valor / n, tot = v.vmodo === 'parcela' ? +v.valor * n : +v.valor, rest = n - ini + 1;
-          txt = `<b>${n}× de ${brl(vp)}</b> = ${brl(tot)} no total.${ini > 1 ? `<br>Lança da ${ini}ª à ${n}ª parcela: <b>${rest} parcela(s)</b>, ${brl(vp * rest)} a pagar.` : ''}${card ? `<br>A primeira ${ini > 1 ? 'lançada ' : ''}cai na fatura de ${monthShort(CALC.faturaOf(get(String(v.onde).slice(2)), v.data || today()).key)}.` : ''}`;
+          txt = `<b>${n}× de ${brl(vp)}</b> = ${brl(tot)} no total.${ini > 1 ? `<br>Lança da ${ini}ª à ${n}ª parcela: <b>${rest} parcela(s)</b>, ${brl(vp * rest)} a pagar.` : ''}${card ? `<br>A primeira ${ini > 1 ? 'lançada ' : ''}cai na fatura de ${monthShort($('#f-fatSel')?.value || CALC.faturaOf(get(String(v.onde).slice(2)), v.data || today()).key)}.` : ''}`;
         } else if (isNew && v.fixo && +v.valor > 0){
           const d = +String(v.data || today()).slice(8);
           txt = `${v.tipo === 'entrada' ? 'Receita' : 'Gasto'} de <b>${brl(v.valor)}</b> todo dia ${d}${v.recFim ? ` até ${fmtD(v.recFim)}` : ', sem data para acabar'}.${card ? '<br>No cartão, os meses seguintes entram na fatura de cada mês, mas <b>não ocupam o limite</b> antes da cobrança.' : v.recAuto ? '<br>Na data de cada mês, ele já entra como <b>pago/recebido</b> sozinho.' : '<br>Os próximos meses ficam como previstos até você marcar “Paguei/Recebi”.'}<br>Ficam lançados 24 meses à frente, e a cada mês a Caderneta acrescenta o seguinte sozinha.`;
@@ -1268,9 +1289,12 @@ function formTx(t, opts = {}){
         return;
       }
       const card = cartaoId ? get(cartaoId) : null;
-      const base = {kind:'tx', tipo:v.tipo, desc:v.desc, cat:v.cat, sub:(v.sub || '').trim(), pag: card ? 'Crédito' : v.pag, conta, cartao:cartaoId, obs:v.obs};
+      const fk = card && fatOn(v) && /^\d{4}-\d{2}$/.test(v.fatSel || '') ? v.fatSel : '', fOff = fk ? fatDiff(CALC.faturaOf(card, v.data).key, fk) : 0;
+      const fatK = d => card ? mAdd(CALC.faturaOf(card, d).key, fOff) : '';
+      if (card && fatOn(v)){ if (fOff > 0) FAT_LAST[cartaoId] = fk; else delete FAT_LAST[cartaoId]; }
+      const base = {kind:'tx', tipo:v.tipo, desc:v.desc, cat:v.cat, sub:(v.sub || '').trim(), pag: card ? 'Crédito' : v.pag, conta, cartao:cartaoId, obs:v.obs, fatFix: !!(card && fOff)};
       if (!isNew){
-        const upd = {...t, ...base, valor:CALC.r2(v.valor), data:v.data, pago: card ? true : v.pago, fatura: card ? CALC.faturaOf(card, v.data).key : '', div: mkDiv(v, v.valor, t.div)};
+        const upd = {...t, ...base, valor:CALC.r2(v.valor), data:v.data, pago: card ? true : v.pago, fatura: fatK(v.data), div: mkDiv(v, v.valor, t.div)};
         if (recT && v.recAll){ const r2 = {...recT, tipo:v.tipo, valor:CALC.r2(v.valor), desc:v.desc, cat:v.cat, conta, cartao:cartaoId, pag:base.pag, div: v.dividir && v.divPessoa ? {pessoa:v.divPessoa, pct:+v.divPct || 50} : null}; putMany([upd, r2, ...recFuture(r2, t.data).filter(x => x.id !== t.id)]); return; }
         const aplL = t.aplicarTx && get(t.aplicarTx), extra = [];
         if (aplL && !aplL.pago && aplL.data !== v.data) extra.push({...aplL, data:v.data});
@@ -1286,8 +1310,9 @@ function formTx(t, opts = {}){
       const n = Math.max(1, Math.floor(+v.parcelas||1)), list = [], grupo = uid('g');
       if (n > 1 && v.tipo === 'saida'){
         const ini = Math.min(n, Math.max(1, Math.floor(+v.parcIni || 1))), vals = v.vmodo === 'parcela' ? Array(n).fill(CALC.r2(v.valor)) : CALC.split(v.valor, n);
-        for (let i = ini; i <= n; i++){ const d = addMonths(v.data, i - ini); list.push({...base, id:uid('tx'), valor:vals[i-1], data:d, parc:`${i}/${n}`, grupo, pago: card ? true : (i===ini ? v.pago : false), fatura: card ? CALC.faturaOf(card, d).key : ''}); }
-      } else list.push({...base, id:uid('tx'), valor:CALC.r2(v.valor), data:v.data, pago: card ? true : v.pago, fatura: card ? CALC.faturaOf(card, v.data).key : ''});
+        for (let i = ini; i <= n; i++){ const d = addMonths(v.data, i - ini); list.push({...base, id:uid('tx'), valor:vals[i-1], data:d, parc:`${i}/${n}`, grupo, pago: card ? true : (i===ini ? v.pago : false), fatura: fatK(d)}); }
+      } else list.push({...base, id:uid('tx'), valor:CALC.r2(v.valor), data:v.data, pago: card ? true : v.pago, fatura: fatK(v.data)});
+      if (card && fOff) setTimeout(() => toast(`Lançado na fatura de ${monthShort(fk)}`), 300);
       if (v.dividir) list.forEach(x => { x.div = mkDiv(v, x.valor); });
       if (v.tipo === 'entrada' && !v.pago && v.aplicarEm && conta && list.length === 1 && get(v.aplicarEm)){ const ap = progInvTx(get(v.aplicarEm), 'aporte', +v.aplicarValor || v.valor, v.data, conta); list[0].aplicarTx = ap.id; list.push(ap); setTimeout(() => toast(`Receita prevista + aplicação programada em ${get(v.aplicarEm).nome}`), 400); }
       putMany(list); if (opts.after) opts.after();
@@ -1375,7 +1400,7 @@ function formCartao(c){
       if (!(v.fecha >= 1 && v.fecha <= 31) || !(v.vence >= 1 && v.vence <= 31)) return 'Fechamento e vencimento são dias entre 1 e 31.';
       const item = {...c, ...v, fecha:Math.round(v.fecha), vence:Math.round(v.vence), ptsTaxa:+v.ptsTaxa||0, ptsCot:+v.ptsCot||5.5, ptsDias:+v.ptsDias||0, kind:'cartao', id:c.id||uid('card')};
       const list = [item];
-      if (!isNew && (c.fecha !== item.fecha || c.vence !== item.vence)) TX().filter(t => t.cartao === item.id && t.tipo !== 'pagfatura').forEach(t => list.push({...t, fatura:CALC.faturaOf(item, t.data).key}));
+      if (!isNew && (c.fecha !== item.fecha || c.vence !== item.vence)) TX().filter(t => t.cartao === item.id && t.tipo !== 'pagfatura' && !t.fatFix).forEach(t => list.push({...t, fatura:CALC.faturaOf(item, t.data).key}));
       putMany(list);
     }});
 }
@@ -4692,7 +4717,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '19';
+const APP_VERSION = '20';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
