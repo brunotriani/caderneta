@@ -825,7 +825,8 @@ function renderChrome(){
 /* ===================== DERIVADOS ===================== */
 const TX = () => all('tx');
 // Regime de visualização: "compra" (mês da data) ou "fatura" (compras no cartão contam no mês da fatura).
-const regime = () => 'compra';
+// Compras no cartão contam no mês em que a fatura vence (ex.: comprou em 04/12, fatura de janeiro → aparece em janeiro).
+const regime = () => 'fatura';
 const txMonth = t => regime() === 'fatura' && t.cartao && t.fatura ? t.fatura : ym(t.data);
 const monthTx = m => TX().filter(t => txMonth(t) === m);
 const monthTotals = m => FIN.monthTotals(TX(), m, txMonth);
@@ -985,7 +986,12 @@ function dinLanc(){
   if (tx.length){
     TX_DATE = !!q;
     if (q) list = `<section class="card"><div class="list">${tx.map(txRow).join('')}</div></section>`;
-    else { let cur = null, html = ''; for (const t of tx){ if (t.data !== cur){ cur = t.data; html += `<div class="dayhead">${dayLabel(cur)}</div>`; } html += txRow(t); } list = `<section class="card">${html}</section>`; }
+    else {
+      let cur = null, html = ''; const noMes = tx.filter(t => ym(t.data) === UI.month), outros = tx.filter(t => ym(t.data) !== UI.month);
+      for (const t of noMes){ if (t.data !== cur){ cur = t.data; html += `<div class="dayhead">${dayLabel(cur)}</div>`; } html += txRow(t); }
+      if (outros.length){ html += `<div class="dayhead">No cartão · compras de outro mês que caem na fatura de ${monthShort(UI.month)}</div>`; TX_DATE = true; html += outros.map(txRow).join(''); }
+      list = `<section class="card">${html}</section>`;
+    }
     TX_DATE = true;
   } else list = `<section class="card">${emptyBox('receipt','blue', q ? 'Nada encontrado.' : 'Nenhum lançamento neste mês.', q ? '' : '<button class="btn pri sm" data-act="add-tx">Lançar gasto ou receita</button>')}</section>`;
   return `${UI.lastImp ? `<div class="banner">${ic('check')}<span><b>${UI.lastImp.n} lançamentos importados.</b> Confira abaixo.</span><button class="btn sm" data-act="undo-imp">Desfazer</button><button class="icon-btn" data-act="close-imp" aria-label="Fechar aviso" style="width:30px;height:30px">${ic('x')}</button></div>` : ''}
@@ -4720,7 +4726,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '20.2';
+const APP_VERSION = '20.3';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
