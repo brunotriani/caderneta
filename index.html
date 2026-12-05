@@ -1137,10 +1137,13 @@ const DIST_HUES = ['--h-green','--h-indigo','--h-blue','--h-orange','--h-purple'
 function patInv(){
   const s = settings(), t = today();
   const invs = invAtivos().map(i => ({i, r:CALC.evaluate(i,s,t), f:i.venc && i.idx!=='manual' ? CALC.evaluate(i,s,i.venc) : null})).sort((a,b)=> (a.i.venc||'9999') < (b.i.venc||'9999') ? -1 : 1);
-  const sum = invSummary(), P = patrimonio();
+  const sum = {...invSummary()}, P = patrimonio();
+  // Dólar e euro comprados (aba Dólar e euro) também entram nos investimentos: custo = reais pagos pelo saldo que sobrou, valor = saldo × cotação de hoje.
+  const fxRows = fxMoedas().map(m => { const st = fxStats(m), cot = +((s.cot || {})[m]) || st.avg, saldo = Math.max(0, st.saldo); return {m, st, saldo, cot, val: saldo * cot, custo: st.q ? st.brl * saldo / st.q : 0}; }).filter(x => x.saldo > 0);
+  fxRows.forEach(x => { sum.lq += x.val; sum.ap += x.custo; });
   const byInst = {}; invs.filter(x => FGC_TYPES.includes(x.i.tipo) && x.i.inst).forEach(x => byInst[x.i.inst] = (byInst[x.i.inst]||0) + x.r.bruto);
   const fgc = Object.entries(byInst).filter(([,v]) => v > 250000);
-  const byType = {}; invs.forEach(x => byType[x.i.tipo] = (byType[x.i.tipo]||0) + x.r.liq);
+  const byType = {}; invs.forEach(x => byType[x.i.tipo] = (byType[x.i.tipo]||0) + x.r.liq); fxRows.forEach(x => byType['Dólar e euro'] = (byType['Dólar e euro'] || 0) + x.val);
   const dist = Object.entries(byType).sort((a,b)=>b[1]-a[1]);
   const idxTxt = i => i.idx==='manual' ? (+i.qtd && +i.precoAtual ? `${fmtQ(i.qtd)} × ${i.moeda && i.moeda !== 'BRL' ? i.moeda + ' ' : 'R$ '}${fmtQ(i.precoAtual)}${isBolsa(i) ? cotHora(i) : ''}` : 'valor informado') + (i.moeda && i.moeda !== 'BRL' ? ` · ${i.moeda}` : '') : i.idx==='poup' ? 'poupança' : pct(i.taxa)+' '+({cdi:'do CDI',ipca:'+ IPCA',selic:'+ Selic',pre:'a.a.'}[i.idx]||'');
   const ganho = sum.lq - sum.ap;
@@ -1153,7 +1156,7 @@ function patInv(){
     ${fgc.length ? `<div class="banner warn">${ic('shield')}<span><b>FGC:</b> ${fgc.map(([k,v])=>`${esc(k)} tem ${brl0(v)}`).join('; ')}. A garantia cobre até R$ 250 mil por CPF por instituição.</span></div>` : ''}
     ${QUO_ERR === 'token' ? `<div class="banner warn">${ic('trend')}<span>Para atualizar as cotações de todas as ações e FIIs, crie uma <b>chave grátis em brapi.dev</b> e cole em Ajustes › Chave da brapi.</span></div>` : ''}
     <section class="card"><div class="card-head"><h3>Aplicações</h3><span class="row" style="gap:12px">${invs.some(x => isBolsa(x.i)) ? `<button class="link" data-act="quotes">${ic('repeat')}Cotações</button>` : ''}<button class="link" data-act="add-inv">${ic('plus')}Adicionar</button></span></div>
-    ${invs.length ? `<div class="list">${invs.map(({i,r,f}) => { const dv = i.venc ? CALC.days(t,i.venc) : null, g = r.liq-(+i.aplicado||0); return `<div class="item" role="button" tabindex="0" data-edit="inv" data-id="${i.id}" style="align-items:flex-start">${invTile(i.tipo)}<div class="main"><div class="t">${esc(i.nome)}${i.ex?'<span class="chip ex">exemplo</span>':''}</div><div class="m">${esc(i.tipo)} · ${idxTxt(i)}${i.isento?' · isento de IR':''}${i.custodia||i.inst?' · '+esc(i.custodia||i.inst):''}${TX().filter(x => x.invId === i.id && !x.pago).map(x => ` · <span class="warn-t">${x.invMov === 'aporte' ? '+' : '−'}${brl0(x.valor)} programado ${fmtD(x.data)}</span>`).join('')}${(i.hist||[]).some(h => h.tipo==='provento') ? ' · proventos ' + brl0((i.hist||[]).filter(h => h.tipo==='provento').reduce((a,h)=>a+(+h.v||0),0)) : ''}</div><div class="m"><span class="chip ${invLiq(i).dias <= 1 ? 'good' : invLiq(i).dias <= 30 ? '' : 'warn'}" style="margin-left:0">${esc(invLiq(i).txt)}</span> ${i.venc ? `vence ${fmtD(i.venc)}` : 'sem vencimento'}${dv!==null&&dv>=0&&dv<=60?`<span class="chip warn">${dv} dias</span>`:dv!==null&&dv<0?'<span class="chip">vencido</span>':''}${f?` · no vencimento ≈ <span class="money">${brl0(f.liq)}</span>`:''}</div></div><div class="amt"><div>${brl0(r.liq)}</div><div class="m ${g>=0?'pos':'neg'}">${g>=0?'+':''}${brl0(g)}</div></div></div>`; }).join('')}</div>`
+    ${invs.length || fxRows.length ? `<div class="list">${invs.map(({i,r,f}) => { const dv = i.venc ? CALC.days(t,i.venc) : null, g = r.liq-(+i.aplicado||0); return `<div class="item" role="button" tabindex="0" data-edit="inv" data-id="${i.id}" style="align-items:flex-start">${invTile(i.tipo)}<div class="main"><div class="t">${esc(i.nome)}${i.ex?'<span class="chip ex">exemplo</span>':''}</div><div class="m">${esc(i.tipo)} · ${idxTxt(i)}${i.isento?' · isento de IR':''}${i.custodia||i.inst?' · '+esc(i.custodia||i.inst):''}${TX().filter(x => x.invId === i.id && !x.pago).map(x => ` · <span class="warn-t">${x.invMov === 'aporte' ? '+' : '−'}${brl0(x.valor)} programado ${fmtD(x.data)}</span>`).join('')}${(i.hist||[]).some(h => h.tipo==='provento') ? ' · proventos ' + brl0((i.hist||[]).filter(h => h.tipo==='provento').reduce((a,h)=>a+(+h.v||0),0)) : ''}</div><div class="m"><span class="chip ${invLiq(i).dias <= 1 ? 'good' : invLiq(i).dias <= 30 ? '' : 'warn'}" style="margin-left:0">${esc(invLiq(i).txt)}</span> ${i.venc ? `vence ${fmtD(i.venc)}` : 'sem vencimento'}${dv!==null&&dv>=0&&dv<=60?`<span class="chip warn">${dv} dias</span>`:dv!==null&&dv<0?'<span class="chip">vencido</span>':''}${f?` · no vencimento ≈ <span class="money">${brl0(f.liq)}</span>`:''}</div></div><div class="amt"><div>${brl0(r.liq)}</div><div class="m ${g>=0?'pos':'neg'}">${g>=0?'+':''}${brl0(g)}</div></div></div>`; }).join('')}${fxRows.map(x => { const g = x.val - x.custo; return `<div class="item" role="button" tabindex="0" data-goto="patrimonio:moeda" style="align-items:flex-start">${tile('fx','green')}<div class="main"><div class="t">${x.m === 'USD' ? 'Dólar' : x.m === 'EUR' ? 'Euro' : esc(x.m)} ${fmtQ(x.saldo)}</div><div class="m">Moeda estrangeira · câmbio médio ${fmtCot(x.st.avg)} · hoje ${fmtCot(x.cot)}</div><div class="m"><span class="chip good" style="margin-left:0">resgate em 1 dia</span> toque para ver as compras</div></div><div class="amt"><div>${brl0(x.val)}</div><div class="m ${g>=0?'pos':'neg'}">${g>=0?'+':''}${brl0(g)}</div></div></div>`; }).join('')}</div>`
       : emptyBox('trend','green','Cadastre seu primeiro CDB, LCI ou Tesouro para ver quanto já rendeu e quanto vai render até o vencimento.', '<button class="btn pri sm" data-act="add-inv">Adicionar investimento</button>')}
     </section>
   </div><div class="col">
@@ -4805,7 +4808,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '23.1';
+const APP_VERSION = '23.2';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
