@@ -342,15 +342,31 @@ const CALC = (() => {
   const IOF = [96,93,90,86,83,80,76,73,70,66,63,60,56,53,50,46,43,40,36,33,30,26,23,20,16,13,10,6,3,0];
   const irRate = d => d <= 180 ? .225 : d <= 360 ? .20 : d <= 720 ? .175 : .15;
   const iofRate = d => d >= 30 || d < 1 ? 0 : IOF[d-1] / 100;
-  function factor(inv, dc, s){
+  // Dias úteis (calendário nacional da ANBIMA, o mesmo que bancos, corretoras e Tesouro usam para CDI, prefixado e IPCA+).
+  const HOL = {};
+  function feriados(y){
+    if (HOL[y]) return HOL[y];
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const pas = new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1), rel = n => iso(new Date(pas.getFullYear(), pas.getMonth(), pas.getDate() + n));
+    return HOL[y] = new Set([`${y}-01-01`, rel(-48), rel(-47), rel(-2), `${y}-04-21`, `${y}-05-01`, rel(60), `${y}-09-07`, `${y}-10-12`, `${y}-11-02`, `${y}-11-15`, `${y}-11-20`, `${y}-12-25`]);
+  }
+  const BIZ = new Map();
+  function bizDays(a, b){
+    if (!a || !b || b <= a) return 0;
+    const key = a + b; if (BIZ.has(key)) return BIZ.get(key);
+    let n = 0; const d = toD(a), end = toD(b);
+    while (d < end){ const w = d.getDay(); if (w && w !== 6 && !feriados(d.getFullYear()).has(iso(d))) n++; d.setDate(d.getDate() + 1); }
+    if (BIZ.size > 5000) BIZ.clear(); BIZ.set(key, n); return n;
+  }
+  function factor(inv, dc, s, de){
     if (dc <= 0) return 1;
     const t = (+inv.taxa || 0) / 100, cdi = (+s.cdi || 0) / 100, ipca = (+s.ipca || 0) / 100;
-    const du = dc * 252 / 365;
+    const du = de ? bizDays(de, iso(new Date(toD(de).getTime() + dc * DAY + DAY / 2))) : dc * 252 / 365;
     switch (inv.idx){
       case 'cdi': { const d = Math.pow(1+cdi, 1/252) - 1; return Math.pow(1 + d * t, du); }
       case 'selic': return Math.pow(1+cdi, du/252) * Math.pow(1+t, du/252);
-      case 'pre': return Math.pow(1+t, dc/365);
-      case 'ipca': return Math.pow((1+ipca)*(1+t), dc/365);
+      case 'pre': return Math.pow(1+t, du/252);
+      case 'ipca': return Math.pow((1+ipca)*(1+t), du/252);
       case 'poup': { const m = cdi > .085 ? .005 : Math.pow(1 + .7*cdi, 1/12) - 1; return Math.pow(1+m, dc/30.42); }
       default: return 1;
     }
@@ -373,16 +389,16 @@ const CALC = (() => {
       let bm;
       if (q && pa) bm = q * pa;
       else if (inv.idx === 'manual') bm = real || Pm;
-      else if (real && inv.dataSaldo && days(inv.dataSaldo, at) >= 0) bm = real * factor(inv, days(inv.dataSaldo, at), s);
-      else bm = Pm * factor(inv, dias, s);
+      else if (real && inv.dataSaldo && days(inv.dataSaldo, at) >= 0) bm = real * factor(inv, days(inv.dataSaldo, at), s, inv.dataSaldo);
+      else bm = Pm * factor(inv, dias, s, inv.inicio);
       bm *= feeF; const bruto = bm * fxr, rend = bruto - P, ir = rend > 0 ? rend * .15 : 0;
       return { bruto, rend, iof:0, ir, liq: bruto - ir, dias, bm, fxr };
     }
     let bruto;
     if (q && pa) bruto = q * pa;
     else if (inv.idx === 'manual') bruto = real || P;
-    else if (real && inv.dataSaldo && days(inv.dataSaldo, at) >= 0) bruto = real * factor(inv, days(inv.dataSaldo, at), s);
-    else bruto = P * factor(inv, dias, s);
+    else if (real && inv.dataSaldo && days(inv.dataSaldo, at) >= 0) bruto = real * factor(inv, days(inv.dataSaldo, at), s, inv.dataSaldo);
+    else bruto = P * factor(inv, dias, s, inv.inicio);
     bruto *= feeF;
     const rend = bruto - P;
     if (inv.idx === 'manual' || rend <= 0) return { bruto, rend, iof:0, ir:0, liq:bruto, dias };
@@ -3257,7 +3273,7 @@ function vCal(){
 const FLX = {h:6, out:true, inn:true, trips:true};
 function flowAvgs(){
   const cur = ym(today()), ms = [1, 2, 3].map(i => mAdd(cur, -i)); let out = 0, inn = 0;
-  for (const t of TX()){ if (t.parc || !ms.includes(ym(t.data))) continue; if (t.tipo === 'saida') out += +t.valor; else if (t.tipo === 'entrada'){ if (t.cartao) out -= +t.valor; else inn += +t.valor; } }
+  for (const t of TX()){ if (t.parc || !ms.includes(txMonth(t))) continue; if (t.tipo === 'saida') out += +t.valor; else if (t.tipo === 'entrada'){ if (t.cartao) out -= +t.valor; else inn += +t.valor; } }
   return {out: Math.max(0, out / 3), inn: inn / 3};
 }
 function flowProj(h = FLX.h, extra = []){
@@ -4770,7 +4786,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '21';
+const APP_VERSION = '22';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
