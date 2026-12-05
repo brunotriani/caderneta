@@ -864,7 +864,7 @@ function patrimonio(){
   const dividas = all('divida').filter(d=>d.status!=='quitada').reduce((s,d)=>s+(+d.saldo||0),0);
   const pts = all('prog').reduce((s,p)=>s+progBalance(p.id)/1000*(+p.milheiro||0),0);
   const fxv = typeof fxValorHoje === 'function' ? fxValorHoje() : 0, invT = inv + fxv;
-  let fgts = 0; try { if (typeof fgSaldo === 'function'){ const F = fgSaldo(); if (F.ok) fgts = F.saldo; } } catch(e){}
+  let fgts = 0; try { if (typeof fgSaldoHoje === 'function') fgts = fgSaldoHoje().saldo; } catch(e){}
   return { contas, inv:invT, fx:fxv, ativos:contas+invT, faturas, dividas, passivos:faturas+dividas, liquido:contas+invT-faturas-dividas, pts, fgts, comFgts:contas+invT-faturas-dividas+fgts };
 }
 const ondeLabel = t => t.cartao ? (get(t.cartao)?.nome || 'Cartão') : t.conta ? (get(t.conta)?.nome || 'Conta') : '';
@@ -1060,13 +1060,13 @@ const CC = [['#30333B','#0C0D10'],['#4F46E5','#1E1B4B'],['#0F766E','#04302C'],['
 // Resumo dos cartões: faturas de todos os cartões mês a mês (com total) + limites em barra. Cartão cancelado não entra no limite.
 const limCor = p => p < .3 ? 'var(--h-green)' : p < .7 ? 'var(--h-orange)' : 'var(--h-red)';
 function cartResumo(cards, txs, t){
-  const ativos = cards.filter(c => c.ativo !== false), N = 6;
+  const ativos = cards.filter(c => c.ativo !== false), N = 24;
   if (!cards.length) return '';
   const atuais = ativos.length ? ativos.map(c => CALC.faturaOf(c, t).key) : [ym(t)];
   let ini = atuais.sort()[0];
   const atrasadas = cards.flatMap(c => FIN.faturasDoCartao(c, txs).filter(f => f.pend > 0 && f.key < ini && f.key >= mAdd(ini, -3)).map(f => f.key)).sort();
   if (atrasadas.length) ini = atrasadas[0];
-  const meses = Array.from({length:N + (atrasadas.length ? fatDiff(atrasadas[0], atuais[0]) : 0)}, (_, i) => mAdd(ini, i)).slice(0, 9);
+  const meses = Array.from({length:N + (atrasadas.length ? fatDiff(atrasadas[0], atuais[0]) : 0)}, (_, i) => mAdd(ini, i)).slice(0, 27);
   const linhas = cards.map((c, idx) => { const fs = FIN.faturasDoCartao(c, txs); return {c, idx, atual: c.ativo === false ? null : CALC.faturaOf(c, t).key, vals: meses.map(m => fs.find(f => f.key === m) || null)}; })
     .filter(l => l.c.ativo !== false || l.vals.some(f => f && f.pend > 0));
   const tots = meses.map((m, i) => linhas.reduce((s, l) => s + (l.vals[i]?.total || 0), 0));
@@ -4791,20 +4791,43 @@ function fgJamRate(){
 }
 function fgSaqueCalc(saldo){ const f = FG_FAIXAS.find(([lim]) => saldo <= lim); return {aliq:f[1], fixa:f[2], valor:CALC.r2(saldo * f[1] + f[2])}; }
 function fgNextAniv(){ const c = fgCfg(), t = today(), mm = String(c.mesAniv).padStart(2, '0'); let d = `${t.slice(0, 4)}-${mm}-01`; if (d <= t) d = `${+t.slice(0, 4) + 1}-${mm}-01`; return d; }
-// Projeta do último saldo conhecido até o 1º dia do mês do aniversário: depósito de 8% no dia 7 (13º: metade com novembro, metade com dezembro) e JAM no dia 21.
-function fgProjecao(){
-  const S0 = fgSaldo(), ate = fgNextAniv(), rate = fgJamRate(), rows = [];
-  let saldo = S0.saldo, m = ym(S0.data || today());
+// Simula o FGTS do último saldo conhecido até "ate" (exclusive): saque-aniversário no dia 1º do mês do aniversário
+// (sai da conta do FGTS inteiro, inclusive a parte que vai para o banco), depósito de 8% no dia 7 (13º: metade com novembro,
+// metade com dezembro) e JAM no dia 21. Lançamentos importados do extrato substituem a simulação até a data deles.
+function fgSim(ate){
+  const S0 = fgSaldo(), c = fgCfg(), rate = fgJamRate(), rows = [], base = S0.data || today();
+  let saldo = S0.saldo, m = ym(base);
   const comps = new Set(fgMovs().filter(x => x.tipo === 'deposito' && x.comp).map(x => x.comp));
-  for (let i = 0; i < 30 && `${m}-01` < ate; i++, m = mAdd(m, 1)){
-    let dep = 0, jam = 0; const comp = mAdd(m, -1), dDep = `${m}-07`, dJam = `${m}-21`;
-    if (dDep > (S0.data || '') && dDep < ate && !comps.has(comp)){ const s = salAt(comp); if (s){ dep = s.valor * .08; const mo = +comp.slice(5); if (mo === 11 || mo === 12) dep += s.valor * .04; } }
+  for (let i = 0; i < 40 && `${m}-01` < ate; i++, m = mAdd(m, 1)){
+    let dep = 0, jam = 0, saque = 0; const comp = mAdd(m, -1), dDep = `${m}-07`, dJam = `${m}-21`, dSq = `${m}-01`;
+    if (c.modal === 'aniversario' && +m.slice(5) === +c.mesAniv && dSq > base && dSq < ate){ saque = fgSaqueCalc(saldo).valor; saldo -= saque; }
+    if (dDep > base && dDep < ate && !comps.has(comp)){ const s = salAt(comp); if (s){ dep = s.valor * .08; const mo = +comp.slice(5); if (mo === 11 || mo === 12) dep += s.valor * .04; } }
     saldo += dep;
-    if (dJam > (S0.data || '') && dJam < ate){ jam = saldo * rate; saldo += jam; }
-    if (dep || jam) rows.push({m, dep:CALC.r2(dep), jam:CALC.r2(jam), saldo:CALC.r2(saldo)});
+    if (dJam > base && dJam < ate){ jam = saldo * rate; saldo += jam; }
+    if (dep || jam || saque) rows.push({m, dep:CALC.r2(dep), jam:CALC.r2(jam), saque:CALC.r2(saque), saldo:CALC.r2(saldo)});
   }
-  const c = fgCfg(), sq = fgSaqueCalc(saldo), bloq = +c.bloq || 0;
-  return {rows, saldoFinal:CALC.r2(saldo), ate, rate, ...sq, bloq, liquido:Math.max(0, CALC.r2(sq.valor - bloq))};
+  return {rows, saldo:CALC.r2(saldo), rate, base};
+}
+function fgProjecao(){
+  const ate = fgNextAniv(), R = fgSim(ate), c = fgCfg(), sq = fgSaqueCalc(R.saldo), bloq = +c.bloq || 0;
+  return {rows:R.rows, saldoFinal:R.saldo, ate, rate:R.rate, ...sq, bloq, liquido:Math.max(0, CALC.r2(sq.valor - bloq))};
+}
+// Saldo de hoje: o do último extrato, mais o que já deve ter acontecido desde então (depósitos, JAM e saque de junho).
+function fgSaldoHoje(){ const S0 = fgSaldo(); if (!S0.ok) return {saldo:0, est:false, data:''}; const t = today(); if (!S0.data || S0.data >= t) return {saldo:S0.saldo, est:false, data:S0.data}; const R = fgSim(addDays(t, 1)); return {saldo:R.saldo, est:R.saldo !== S0.saldo, data:S0.data}; }
+// Próximos n saques-aniversário: continua a projeção depois do primeiro saque (saldo − saque, depósitos com o reajuste estimado e JAM). Sem a distribuição de resultados, para não superestimar.
+function fgSaquesFuturos(n = 2){
+  const P1 = fgProjecao(), out = [{ate:P1.ate, liquido:P1.liquido}]; if (n < 2) return out;
+  const rate = P1.rate; let saldo = P1.saldoFinal - P1.valor, ate = P1.ate;
+  for (let k = 1; k < n; k++){
+    const prox = `${+ate.slice(0, 4) + 1}${ate.slice(4)}`;
+    for (let m = ym(ate); `${m}-01` < prox; m = mAdd(m, 1)){
+      const comp = mAdd(m, -1), sa = salAt(comp);
+      if (sa){ saldo += sa.valor * .08; const mo = +comp.slice(5); if (mo === 11 || mo === 12) saldo += sa.valor * .04; }
+      saldo += saldo * rate;
+    }
+    const sq = fgSaqueCalc(saldo); out.push({ate:prox, liquido:sq.valor}); saldo -= sq.valor; ate = prox;
+  }
+  return out;
 }
 function fgUltimos12(){
   const ini = addDays(today(), -365), L = fgMovs().filter(x => x.data > ini), sum = t => L.filter(x => x.tipo === t).reduce((a, x) => a + (+x.valor || 0), 0);
@@ -4902,7 +4925,7 @@ function formFgtsCfg(){
     {k:'descFixos', label:'Outros descontos fixos do holerite (R$)', type:'number', hint:'Plano, seguro, refeição… o que se repete todo mês. Deixe de fora o que varia (ex.: farmácia)'},
   ];
   fields.push(
-    {k:'autoRec', label:'Lançar o salário líquido e o 13º como receita automaticamente', type:'check'},
+    {k:'autoRec', label:'Lançar o salário líquido, o 13º e o saque-aniversário do FGTS como receita automaticamente', type:'check'},
     {k:'contaSal', label:'Conta onde o salário cai', type:'select', options:[['', 'Escolha a conta'], ...contaOpts()]},
     {k:'diaSal', label:'Dia do pagamento do salário', type:'number', hint:'O 13º cai em 30/11 (1ª parcela) e 20/12 (2ª)'},
     {k:'autoDesde', label:'Lançar a partir de', type:'date', hint:'Em branco: de hoje em diante. Receitas que você já lançou à mão no mês não são repetidas'});
@@ -4928,13 +4951,13 @@ function patFgts(){
        <div class="small muted" style="margin-top:6px">Saldo projetado em 1º de ${fgMesNome(c.mesAniv)}: <b class="money">${brl(P.saldoFinal)}</b> · ${pct(P.aliq * 100)} + parcela fixa de ${brl0(P.fixa)} = <span class="money">${brl(P.valor)}</span>${P.bloq ? ` − ${brl(P.bloq)} bloqueados para antecipação` : ''}</div>
        <div class="small muted">Sai do 1º dia útil de ${fgMesNome(c.mesAniv)} até o último dia útil de ${fgMesNome((+c.mesAniv + 1) % 12 + 1)}.</div></section>`
     : `<section class="card hero"><div class="card-head"><span class="label">Saque-rescisão</span></div><div class="big">${money(S0.saldo)}</div><div class="small muted" style="margin-top:6px">Todo o saldo fica disponível em caso de demissão sem justa causa (mais a multa de 40%).</div></section>`;
-  const kp = `<div class="kpis kpis4">${kpi('coins','green','Saldo do FGTS', brl0(S0.saldo), S0.data ? `em ${fmtD(S0.data)}` : 'informado à mão')}${kpi('bank','blue','Depósito mensal', sal ? brl0(sal.valor * .08) : '—', sal ? `8% de ${brl0(sal.valor)}` : 'cadastre o salário')}${kpi('trend','teal','Rendeu em 12 meses', brl0(u.jam + u.dist), `JAM ${brl0(u.jam)} + distribuição ${brl0(u.dist)}`)}${kpi('wallet','indigo','Salário', sal ? brl0(sal.valor) : '—', nl ? `líquido ≈ ${brl0(nl.liq)}${sal.est ? ' · projetado' : ''}` : 'sem histórico')}</div>`;
-  const proj = P.rows.length ? `<section class="card"><div class="card-head"><h3>Até o saque de ${fgMesNome(c.mesAniv)}</h3><span class="label">JAM ${pct(CALC.r2(P.rate * 100 * 1000) / 1000)} ao mês</span></div><table class="mini"><tr><td class="muted">Mês</td><td class="muted">Depósito · JAM · saldo</td></tr>${P.rows.map(r => `<tr><td>${cap(ymLabel(r.m))}</td><td><span class="money">${r.dep ? '+' + brl0(r.dep) : '—'} · +${brl0(r.jam)} · <b>${brl0(r.saldo)}</b></span></td></tr>`).join('')}</table><p class="foot" style="margin:8px 0 0">Depósito de 8% do salário no dia 7 do mês seguinte (o 13º entra metade em dezembro, metade em janeiro) e JAM no dia 21. A distribuição de resultados sai em julho, depois do saque.</p></section>` : '';
+  const SH = fgSaldoHoje(), kp = `<div class="kpis kpis4">${kpi('coins','green', SH.est ? 'Saldo do FGTS (estimado)' : 'Saldo do FGTS', brl0(SH.saldo), SH.est ? `último extrato ${fmtD(SH.data)}: ${brl0(S0.saldo)}` : S0.data ? `em ${fmtD(S0.data)}` : 'informado à mão')}${kpi('bank','blue','Depósito mensal', sal ? brl0(sal.valor * .08) : '—', sal ? `8% de ${brl0(sal.valor)}` : 'cadastre o salário')}${kpi('trend','teal','Rendeu em 12 meses', brl0(u.jam + u.dist), `JAM ${brl0(u.jam)} + distribuição ${brl0(u.dist)}`)}${kpi('wallet','indigo','Salário', sal ? brl0(sal.valor) : '—', nl ? `líquido ≈ ${brl0(nl.liq)}${sal.est ? ' · projetado' : ''}` : 'sem histórico')}</div>`;
+  const proj = P.rows.length ? `<section class="card"><div class="card-head"><h3>Até o saque de ${fgMesNome(c.mesAniv)}</h3><span class="label">JAM ${pct(CALC.r2(P.rate * 100 * 1000) / 1000)} ao mês</span></div><table class="mini"><tr><td class="muted">Mês</td><td class="muted">Depósito · JAM · saldo</td></tr>${P.rows.map(r => `<tr><td>${cap(ymLabel(r.m))}</td><td><span class="money">${r.saque ? `<span class="neg">saque −${brl0(r.saque)}</span> · ` : ''}${r.dep ? '+' + brl0(r.dep) : '—'} · +${brl0(r.jam)} · <b>${brl0(r.saldo)}</b></span></td></tr>`).join('')}</table><p class="foot" style="margin:8px 0 0">Depósito de 8% do salário no dia 7 do mês seguinte (o 13º entra metade em dezembro, metade em janeiro) e JAM no dia 21. A distribuição de resultados sai em julho, depois do saque.</p></section>` : '';
   const salCard = `<section class="card"><div class="card-head"><h3>Salário</h3><button class="link" data-act="add-sal">Novo${ic('chevron')}</button></div>
     ${pend ? `<div class="callout" style="margin-bottom:10px">${tile('alert','orange')} <b>Saiu o reajuste de ${ymLabel(pend)}?</b> Informe o novo salário para trocar a estimativa de ${pct(CALC.r2(salEstPct()))} pelo valor real. <button class="btn sm pri" data-act="add-sal" style="margin-top:6px">Informar salário</button></div>` : ''}
     ${nl ? `<table class="mini"><tr><td>Bruto${sal.est ? ' <span class="chip">projetado</span>' : ''}</td><td>${brl(nl.bruto)}</td></tr><tr><td>INSS</td><td>− ${brl(nl.inss)}</td></tr><tr><td>IR</td><td>− ${brl(nl.ir)}</td></tr>${nl.outros ? `<tr><td>Outros descontos fixos</td><td>− ${brl(nl.outros)}</td></tr>` : ''}<tr><td><b>Líquido estimado</b></td><td><b>${brl(nl.liq)}</b></td></tr><tr><td>13º · 1ª parcela (até 30/11)</td><td>${brl(d13.p1)}</td></tr><tr><td>13º · 2ª parcela (até 20/12)</td><td>${brl(d13.p2)}</td></tr></table>
     <div class="small muted" style="margin-top:8px">Próximo reajuste estimado: <b>${pct(CALC.r2(salEstPct()))}</b> em ${fgMesNome(c.dataBase)} (${c.reajModo === 'manual' ? 'informado por você' : 'média dos últimos reajustes da data-base'}) → bruto ${brl0(sal.valor * (1 + salEstPct() / 100))}, líquido ≈ <b>${brl0(salLiquido(sal.valor * (1 + salEstPct() / 100)).liq)}</b> (tabelas de 2026). ${nl.outros ? 'Descontos que variam, como farmácia, ficam de fora: lance como gasto.' : 'Plano, seguro e refeição entram em Ajustes › Outros descontos fixos.'}</div>` : `<div class="small muted">Cadastre o salário ou monte o histórico pelos depósitos do FGTS.</div>`}
-    <div class="callout" style="margin-top:10px">${c.autoRec ? `<b>Receitas automáticas ligadas.</b> Salário líquido todo dia ${+c.diaSal || 6}${c.contaSal && get(c.contaSal) ? ` em ${esc(get(c.contaSal).nome)}` : ''} e 13º em 30/11 e 20/12. Os futuros se ajustam sozinhos ao reajuste e aos descontos.` : `Quer que o salário líquido e o 13º entrem sozinhos como receita? Ligue em <b>Ajustes</b>.`} ${c.autoRec && salFixoManual().length ? `<br><span class="warn-t">Você ainda tem um fixo de salário lançado à mão (${esc(salFixoManual()[0].desc || 'Salário')}). Encerre esse fixo em Dinheiro › Fixos e assinaturas para não contar duas vezes.</span>` : ''}</div>
+    <div class="callout" style="margin-top:10px">${c.autoRec ? `<b>Receitas automáticas ligadas.</b> Salário líquido todo dia ${+c.diaSal || 6}${c.contaSal && get(c.contaSal) ? ` em ${esc(get(c.contaSal).nome)}` : ''}, 13º em 30/11 e 20/12${c.modal === 'aniversario' ? ` e saque-aniversário do FGTS no início de ${fgMesNome(c.mesAniv)}` : ''}. Os futuros se ajustam sozinhos ao reajuste e aos descontos.` : `Quer que o salário líquido e o 13º entrem sozinhos como receita? Ligue em <b>Ajustes</b>.`} ${c.autoRec && salFixoManual().length ? `<br><span class="warn-t">Você ainda tem um fixo de salário lançado à mão (${esc(salFixoManual()[0].desc || 'Salário')}). Encerre esse fixo em Dinheiro › Fixos e assinaturas para não contar duas vezes.</span>` : ''}</div>
     ${fgMovs().some(x => x.tipo === 'deposito') ? `<button class="btn sm" data-act="sal-from-fgts" style="margin-top:10px">${ic('sparkle')}Completar histórico pelos depósitos do FGTS</button>` : ''}
   </section>`;
   const hist = L.length ? `<section class="card"><div class="card-head"><h3>Histórico de salário</h3><span class="label">${L.length} registro(s)</span></div><div class="list">${L.slice().reverse().map(s => { const r = reaj.find(x => x.s.id === s.id); return `<div class="item" role="button" tabindex="0" data-edit="salario" data-id="${s.id}">${tile(s.motivo === 'promocao' ? 'medal' : 'trend', s.motivo === 'promocao' ? 'purple' : 'green')}<div class="main"><div class="t">${cap(ymLabel(s.vig))}</div><div class="m">${esc((FG_MOT.find(m => m[0] === s.motivo) || [, ''])[1])}${s.obs ? ' · ' + esc(s.obs) : ''}</div></div><div class="amt"><div>${brl(s.valor)}</div>${r ? `<div class="m ${r.pct >= 0 ? 'pos' : 'neg'}">${pctTxt(r.pct)}</div>` : ''}</div></div>`; }).join('')}</div></section>` : '';
@@ -4956,8 +4979,8 @@ function fgInsights(){
 // Os futuros se recalculam sozinhos quando o salário, o reajuste estimado ou os descontos mudam; os já recebidos ficam como estão.
 // Se você editar o valor de um lançamento, a Caderneta respeita a sua edição. Se apagar, não recria.
 let SAL_DAY = '', SAL_SIG = '';
-const SAL_AHEAD = 12;
-const salSig = () => { const c = fgCfg(); return JSON.stringify([salList().map(s => [s.vig, s.valor]), c.autoRec, c.contaSal, c.diaSal, c.descFixos, c.dep, c.dataBase, c.reajModo, c.reajManual, c.autoDesde]); };
+const SAL_AHEAD = 24;
+const salSig = () => { const c = fgCfg(); let fq = 0; try { fq = c.autoRec && c.modal === 'aniversario' && fgSaldo().ok ? Math.round(fgProjecao().liquido) : 0; } catch(e){} return JSON.stringify([fq, c.mesAniv, c.modal, salList().map(s => [s.vig, s.valor]), c.autoRec, c.contaSal, c.diaSal, c.descFixos, c.dep, c.dataBase, c.reajModo, c.reajManual, c.autoDesde]); };
 function salRecPlan(){
   const c = fgCfg(), t = today(), out = []; if (!c.autoRec || !salList().length) return out;
   const desde = c.autoDesde || t, dia = Math.min(28, Math.max(1, +c.diaSal || 6)), end = mAdd(ym(t), SAL_AHEAD);
@@ -4972,11 +4995,22 @@ function salRecPlan(){
       if (m.slice(5) === '12' && `${y}-12-20` >= desde) out.push({...base, id:`d13b_${y}`, data:`${y}-12-20`, valor:d.p2, desc:'13º salário · 2ª parcela', sub:'13º'});
     }
   }
+  // Saque-aniversário do FGTS: cai no 1º dia útil do mês do aniversário, com o valor projetado (atualiza até o dia).
+  try {
+    if (c.modal === 'aniversario' && fgSaldo().ok){
+      for (const q of fgSaquesFuturos(2)){
+        const a = q.ate, d = new Date(a + 'T12:00'), wd = d.getDay(); if (wd === 6) d.setDate(d.getDate() + 2); else if (wd === 0) d.setDate(d.getDate() + 1);
+        const data = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (data >= desde && ym(data) <= end && q.liquido > 0) out.push({...base, id:`fgsq_${a.slice(0, 4)}`, data, valor:CALC.r2(q.liquido), cat:'Outras receitas', sub:'FGTS', desc:'Saque-aniversário do FGTS (estimado)'});
+      }
+    }
+  } catch(e){ console.error(e); }
   return out;
 }
 // Já existe uma receita lançada à mão no mesmo mês? (evita contar duas vezes o salário que você lançou antes de ligar)
 function salManualNoMes(o){
   const is13 = /^d13/.test(o.id), m = ym(o.data);
+  if (/^fgsq_/.test(o.id)) return TX().some(x => !x.autoSal && x.tipo === 'entrada' && ym(x.data) === m && /fgts|saque/i.test(`${x.desc || ''} ${x.sub || ''}`));
   return TX().some(x => !x.autoSal && x.tipo === 'entrada' && ym(x.data) === m && (is13 ? /13/.test(`${x.desc || ''} ${x.sub || ''}`) : (x.cat === 'Salário' && !/13/.test(`${x.desc || ''} ${x.sub || ''}`))) && x.pago);
 }
 async function ensureSalTx(){
@@ -5103,7 +5137,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '24.0';
+const APP_VERSION = '24.4';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
