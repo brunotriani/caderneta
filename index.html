@@ -667,7 +667,7 @@ async function initStore(){
 /* ===================== BLOQUEIO ===================== */
 const LOCKUI = { fails: +(lsGet('caderneta.fails')||0), until: +(lsGet('caderneta.until')||0), lastActive: Date.now(), hiddenAt: 0 };
 const IDLE_MS = 5*60*1000, AWAY_MS = 60*1000;
-function lockNow(){ LOCKUI.usePass = false; REC_DAY = ''; SNAP_DAY = ''; S.key = null; S.dkRaw = null; if (typeof FB !== 'undefined'){ FB.sess = null; FB.idTok = ''; } S.items = new Map(); S.dels = new Map(); S.cache = new Map(); closeSheet(); render(); }
+function lockNow(){ LOCKUI.usePass = false; REC_DAY = ''; if (typeof SAL_DAY !== 'undefined') SAL_DAY = ''; SNAP_DAY = ''; S.key = null; S.dkRaw = null; if (typeof FB !== 'undefined'){ FB.sess = null; FB.idTok = ''; } S.items = new Map(); S.dels = new Map(); S.cache = new Map(); closeSheet(); render(); }
 // A chave dos dados (DK) é aleatória; a senha só a protege. Assim dá para trocar ou redefinir a senha sem recriptografar tudo.
 async function createLock(user, pass, dkRaw){
   if (!S.key){ S.key = await importDK(crypto.getRandomValues(new Uint8Array(32))); await openAll(); S.key = null; }
@@ -4732,7 +4732,7 @@ const FG_MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho',
 const FG_FAIXAS = [[500,.5,0],[1000,.4,50],[5000,.3,150],[10000,.2,650],[15000,.15,1150],[20000,.1,1900],[Infinity,.05,2900]];
 const INSS26 = [[1621.00,.075],[2902.84,.09],[4354.27,.12],[8475.55,.14]];
 const IRRF26 = [[2428.80,0,0],[2826.65,.075,182.16],[3751.05,.15,394.16],[4664.68,.225,675.49],[Infinity,.275,908.73]];
-const FG_DEF = {mesAniv:6, modal:'aniversario', jam:'', dataBase:5, reajModo:'auto', reajManual:5, dep:0, descFixos:0, bloq:0, saldo:'', saldoData:''};
+const FG_DEF = {mesAniv:6, modal:'aniversario', jam:'', dataBase:5, reajModo:'auto', reajManual:5, dep:0, descFixos:0, bloq:0, saldo:'', saldoData:'', autoRec:false, contaSal:'', diaSal:6, autoDesde:''};
 const fgCfg = () => ({...FG_DEF, ...(get('fgts_cfg') || {})});
 const fgMesNome = m => FG_MESES[(+m || 1) - 1];
 const ymLabel = m => m ? `${fgMesNome(+m.slice(5))}/${m.slice(0, 4)}` : '—';
@@ -4901,8 +4901,19 @@ function formFgtsCfg(){
     {k:'dep', label:'Dependentes no IR', type:'number', hint:'Usado no líquido e no 13º'},
     {k:'descFixos', label:'Outros descontos fixos do holerite (R$)', type:'number', hint:'Plano, seguro, refeição… o que se repete todo mês. Deixe de fora o que varia (ex.: farmácia)'},
   ];
-  openSheet({title:'Ajustes do FGTS e salário', fields, data:c, onInput: v => showF('reajManual', v.reajModo === 'manual'),
-    onSave: v => { put({...c, ...v, mesAniv:+v.mesAniv, dataBase:+v.dataBase, kind:'fgtscfg', id:'fgts_cfg'}); }});
+  fields.push(
+    {k:'autoRec', label:'Lançar o salário líquido e o 13º como receita automaticamente', type:'check'},
+    {k:'contaSal', label:'Conta onde o salário cai', type:'select', options:[['', 'Escolha a conta'], ...contaOpts()]},
+    {k:'diaSal', label:'Dia do pagamento do salário', type:'number', hint:'O 13º cai em 30/11 (1ª parcela) e 20/12 (2ª)'},
+    {k:'autoDesde', label:'Lançar a partir de', type:'date', hint:'Em branco: de hoje em diante. Receitas que você já lançou à mão no mês não são repetidas'});
+  const tog = v => { showF('reajManual', v.reajModo === 'manual'); ['contaSal','diaSal','autoDesde'].forEach(k => showF(k, !!v.autoRec)); };
+  openSheet({title:'Ajustes do FGTS e salário', fields, data:{...c, autoDesde: c.autoDesde || ''}, onInput: tog,
+    onSave: v => {
+      if (v.autoRec && !v.contaSal) return 'Escolha a conta onde o salário cai.';
+      if (v.autoRec && !salList().length) return 'Cadastre o salário primeiro (botão Salário).';
+      const nv = {...c, ...v, mesAniv:+v.mesAniv, dataBase:+v.dataBase, diaSal:+v.diaSal || 6, autoDesde: v.autoRec ? (v.autoDesde || c.autoDesde || today()) : '', kind:'fgtscfg', id:'fgts_cfg'};
+      put(nv); if (c.autoRec && !v.autoRec) salRecOff();
+    }});
 }
 
 /* ---- tela ---- */
@@ -4923,6 +4934,7 @@ function patFgts(){
     ${pend ? `<div class="callout" style="margin-bottom:10px">${tile('alert','orange')} <b>Saiu o reajuste de ${ymLabel(pend)}?</b> Informe o novo salário para trocar a estimativa de ${pct(CALC.r2(salEstPct()))} pelo valor real. <button class="btn sm pri" data-act="add-sal" style="margin-top:6px">Informar salário</button></div>` : ''}
     ${nl ? `<table class="mini"><tr><td>Bruto${sal.est ? ' <span class="chip">projetado</span>' : ''}</td><td>${brl(nl.bruto)}</td></tr><tr><td>INSS</td><td>− ${brl(nl.inss)}</td></tr><tr><td>IR</td><td>− ${brl(nl.ir)}</td></tr>${nl.outros ? `<tr><td>Outros descontos fixos</td><td>− ${brl(nl.outros)}</td></tr>` : ''}<tr><td><b>Líquido estimado</b></td><td><b>${brl(nl.liq)}</b></td></tr><tr><td>13º · 1ª parcela (até 30/11)</td><td>${brl(d13.p1)}</td></tr><tr><td>13º · 2ª parcela (até 20/12)</td><td>${brl(d13.p2)}</td></tr></table>
     <div class="small muted" style="margin-top:8px">Próximo reajuste estimado: <b>${pct(CALC.r2(salEstPct()))}</b> em ${fgMesNome(c.dataBase)} (${c.reajModo === 'manual' ? 'informado por você' : 'média dos últimos reajustes da data-base'}) → bruto ${brl0(sal.valor * (1 + salEstPct() / 100))}, líquido ≈ <b>${brl0(salLiquido(sal.valor * (1 + salEstPct() / 100)).liq)}</b> (tabelas de 2026). ${nl.outros ? 'Descontos que variam, como farmácia, ficam de fora: lance como gasto.' : 'Plano, seguro e refeição entram em Ajustes › Outros descontos fixos.'}</div>` : `<div class="small muted">Cadastre o salário ou monte o histórico pelos depósitos do FGTS.</div>`}
+    <div class="callout" style="margin-top:10px">${c.autoRec ? `<b>Receitas automáticas ligadas.</b> Salário líquido todo dia ${+c.diaSal || 6}${c.contaSal && get(c.contaSal) ? ` em ${esc(get(c.contaSal).nome)}` : ''} e 13º em 30/11 e 20/12. Os futuros se ajustam sozinhos ao reajuste e aos descontos.` : `Quer que o salário líquido e o 13º entrem sozinhos como receita? Ligue em <b>Ajustes</b>.`} ${c.autoRec && salFixoManual().length ? `<br><span class="warn-t">Você ainda tem um fixo de salário lançado à mão (${esc(salFixoManual()[0].desc || 'Salário')}). Encerre esse fixo em Dinheiro › Fixos e assinaturas para não contar duas vezes.</span>` : ''}</div>
     ${fgMovs().some(x => x.tipo === 'deposito') ? `<button class="btn sm" data-act="sal-from-fgts" style="margin-top:10px">${ic('sparkle')}Completar histórico pelos depósitos do FGTS</button>` : ''}
   </section>`;
   const hist = L.length ? `<section class="card"><div class="card-head"><h3>Histórico de salário</h3><span class="label">${L.length} registro(s)</span></div><div class="list">${L.slice().reverse().map(s => { const r = reaj.find(x => x.s.id === s.id); return `<div class="item" role="button" tabindex="0" data-edit="salario" data-id="${s.id}">${tile(s.motivo === 'promocao' ? 'medal' : 'trend', s.motivo === 'promocao' ? 'purple' : 'green')}<div class="main"><div class="t">${cap(ymLabel(s.vig))}</div><div class="m">${esc((FG_MOT.find(m => m[0] === s.motivo) || [, ''])[1])}${s.obs ? ' · ' + esc(s.obs) : ''}</div></div><div class="amt"><div>${brl(s.valor)}</div>${r ? `<div class="m ${r.pct >= 0 ? 'pos' : 'neg'}">${pctTxt(r.pct)}</div>` : ''}</div></div>`; }).join('')}</div></section>` : '';
@@ -4938,6 +4950,53 @@ function fgInsights(){
   const S0 = fgSaldo(); if (S0.ok && fgCfg().modal === 'aniversario'){ const t = today(), a = fgNextAniv(), dias = CALC.days(t, a); if (dias <= 31) out.push({p:2, icon:'coins', hue:'green', t:`Saque-aniversário em ${fgMesNome(fgCfg().mesAniv)}: ≈ ${brl0(fgProjecao().liquido)}`, m:'Confira no app FGTS e decida onde aplicar o dinheiro quando cair.', go:'patrimonio:fgts'}); }
   return out;
 }
+
+/* ---- receitas automáticas: salário líquido (dia 6) e 13º (30/11 e 20/12) ---- */
+// Ids previsíveis (salrx_AAAA-MM, d13a_AAAA, d13b_AAAA): dois aparelhos geram o mesmo lançamento sem duplicar.
+// Os futuros se recalculam sozinhos quando o salário, o reajuste estimado ou os descontos mudam; os já recebidos ficam como estão.
+// Se você editar o valor de um lançamento, a Caderneta respeita a sua edição. Se apagar, não recria.
+let SAL_DAY = '', SAL_SIG = '';
+const SAL_AHEAD = 12;
+const salSig = () => { const c = fgCfg(); return JSON.stringify([salList().map(s => [s.vig, s.valor]), c.autoRec, c.contaSal, c.diaSal, c.descFixos, c.dep, c.dataBase, c.reajModo, c.reajManual, c.autoDesde]); };
+function salRecPlan(){
+  const c = fgCfg(), t = today(), out = []; if (!c.autoRec || !salList().length) return out;
+  const desde = c.autoDesde || t, dia = Math.min(28, Math.max(1, +c.diaSal || 6)), end = mAdd(ym(t), SAL_AHEAD);
+  const base = {kind:'tx', tipo:'entrada', cat:'Salário', sub:'', conta:c.contaSal || '', cartao:'', pag:'Transferência', fatura:'', autoSal:true};
+  for (let m = ym(desde), k = 0; m <= end && k < 40; m = mAdd(m, 1), k++){
+    const comp = mAdd(m, -1), s = salAt(comp); if (!s) continue;
+    const data = `${m}-${String(dia).padStart(2, '0')}`;
+    if (data >= desde) out.push({...base, id:`salrx_${m}`, data, valor:salLiquido(s.valor).liq, desc:`Salário de ${fgMesNome(+comp.slice(5))} (líquido)${s.est ? ' · estimado' : ''}`, compSal:comp});
+    if (m.slice(5) === '11' || m.slice(5) === '12'){
+      const y = m.slice(0, 4), d = decimo((salAt(`${y}-11`) || s).valor);
+      if (m.slice(5) === '11' && `${y}-11-30` >= desde) out.push({...base, id:`d13a_${y}`, data:`${y}-11-30`, valor:d.p1, desc:'13º salário · 1ª parcela', sub:'13º'});
+      if (m.slice(5) === '12' && `${y}-12-20` >= desde) out.push({...base, id:`d13b_${y}`, data:`${y}-12-20`, valor:d.p2, desc:'13º salário · 2ª parcela', sub:'13º'});
+    }
+  }
+  return out;
+}
+// Já existe uma receita lançada à mão no mesmo mês? (evita contar duas vezes o salário que você lançou antes de ligar)
+function salManualNoMes(o){
+  const is13 = /^d13/.test(o.id), m = ym(o.data);
+  return TX().some(x => !x.autoSal && x.tipo === 'entrada' && ym(x.data) === m && (is13 ? /13/.test(`${x.desc || ''} ${x.sub || ''}`) : (x.cat === 'Salário' && !/13/.test(`${x.desc || ''} ${x.sub || ''}`))) && x.pago);
+}
+async function ensureSalTx(){
+  if (!S.key) return; SAL_DAY = today(); SAL_SIG = salSig();
+  const t = today(), list = [];
+  for (const o of salRecPlan()){
+    const cur = get(o.id);
+    if (!cur && S.dels.has(o.id)) continue;
+    if (!cur && salManualNoMes(o)) continue;
+    if (cur && cur.pago && cur.data < t) continue;
+    const editado = cur && cur.autoV !== undefined && CALC.r2(cur.valor) !== CALC.r2(cur.autoV);
+    const nv = {...(cur || {}), ...o, valor: editado ? cur.valor : o.valor, autoV:o.valor, conta: cur && cur.conta && !o.conta ? cur.conta : o.conta, pago: o.data <= t};
+    if (!cur || ['valor','autoV','data','desc','conta','pago'].some(k => String(cur[k]) !== String(nv[k]))) list.push(nv);
+  }
+  if (list.length) await putMany(list);
+}
+// Desligou as receitas automáticas: apaga as futuras ainda não recebidas (as já recebidas ficam).
+async function salRecOff(){ const t = today(), ids = TX().filter(x => x.autoSal && !x.pago && x.data > t).map(x => x.id); if (ids.length) await delMany(ids); }
+const salFixoManual = () => all('rec').filter(r => r.ativo !== false && r.tipo === 'entrada' && r.cat === 'Salário' && (!r.fim || r.fim >= today()));
+
 document.addEventListener('change', e => { if (e.target && e.target.id === 'fg-file'){ const f = e.target.files[0]; e.target.value = ''; fgImportFile(f).then(() => render()); } });
 
 
@@ -5161,6 +5220,7 @@ function render(){
     $('#fab').hidden = true; return;
   }
   if (S.key && REC_DAY !== today()){ REC_DAY = today(); setTimeout(ensureRec, 400); }
+  if (S.key && typeof ensureSalTx === 'function'){ const sg = salSig(); if (SAL_DAY !== today() || SAL_SIG !== sg){ SAL_DAY = today(); SAL_SIG = sg; setTimeout(ensureSalTx, 700); } }
   if (S.key && SNAP_DAY !== today()){ SNAP_DAY = today(); setTimeout(snapNow, 2500); }
   const act = document.activeElement, actId = act?.id, selStart = act?.selectionStart;
   $('#view').innerHTML = {inicio:vInicio, dinheiro:vDinheiro, planejar:vPlanejar, patrimonio:vPatrimonio, pontos:vPontos, viagens:vViagens, investir:() => vInvestir()}[UI.tab]();
