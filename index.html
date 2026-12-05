@@ -864,7 +864,8 @@ function patrimonio(){
   const dividas = all('divida').filter(d=>d.status!=='quitada').reduce((s,d)=>s+(+d.saldo||0),0);
   const pts = all('prog').reduce((s,p)=>s+progBalance(p.id)/1000*(+p.milheiro||0),0);
   const fxv = typeof fxValorHoje === 'function' ? fxValorHoje() : 0, invT = inv + fxv;
-  return { contas, inv:invT, fx:fxv, ativos:contas+invT, faturas, dividas, passivos:faturas+dividas, liquido:contas+invT-faturas-dividas, pts };
+  let fgts = 0; try { if (typeof fgSaldo === 'function'){ const F = fgSaldo(); if (F.ok) fgts = F.saldo; } } catch(e){}
+  return { contas, inv:invT, fx:fxv, ativos:contas+invT, faturas, dividas, passivos:faturas+dividas, liquido:contas+invT-faturas-dividas, pts, fgts, comFgts:contas+invT-faturas-dividas+fgts };
 }
 const ondeLabel = t => t.cartao ? (get(t.cartao)?.nome || 'Cartão') : t.conta ? (get(t.conta)?.nome || 'Conta') : '';
 const barCls = p => p > 1 ? 'bad' : p > .85 ? 'warn' : '';
@@ -943,6 +944,7 @@ function vInicio(){
         ${kpi('pie','indigo','Patrimônio líquido', brl0(P.liquido), `ativos ${brl0(P.ativos)} − dívidas ${brl0(P.passivos)}`, 'patrimonio:inv', P.liquido < 0 ? 'neg' : '')}
         ${kpi('trend','green','Investimentos', brl0(P.inv), 'estimativa líquida de IR', 'patrimonio:inv')}
         ${kpi('star','orange','Pontos e milhas', brl0(P.pts), 'valor pelo milheiro, fora do patrimônio', 'pontos')}
+        ${P.fgts ? (() => { const F = fgProjecao(), c = fgCfg(); return kpi('coins','teal','FGTS', brl0(P.fgts), c.modal === 'aniversario' ? `saque em ${fgMesNome(c.mesAniv).slice(0,3)}: ≈ <span class="money">${brl0(F.liquido)}</span>` : 'fora do patrimônio líquido', 'patrimonio:fgts'); })() : ''}
         ${(() => { const sc = scoreCalc(); return kpi('gauge', sc.total >= 60 ? 'green' : 'orange', 'Score financeiro', `${sc.total}<span class="cents">/100</span>`, sc.nivel, 'planejar:score'); })()}
         ${(() => { const dp = divPending(), tot = dp.reduce((s, x) => s + x.valor, 0); if (tot > 0) return kpi('users','teal','A receber de pessoas', brl0(tot), `${new Set(dp.map(x => norm(x.pessoa))).size} pessoa(s)`, 'dinheiro:div'); const gs = parcGroups(); return kpi('layers','indigo','Parcelas a pagar', brl0(gs.reduce((s, g) => s + g.saldo, 0)), `${gs.length} compra(s) parcelada(s)`, 'dinheiro:parc'); })()}
         ${kpi('plane','teal','Próxima viagem', next ? esc(next.destino) : '—', next ? `${fmtD(next.ida)} · <span class="money">${brl0(tripTotals(next).gasto)}</span> gastos` : 'Nenhuma planejada', 'viagens', 'txt')}
@@ -1020,7 +1022,7 @@ function dinLanc(){
     TX_DATE = true;
   } else list = `<section class="card">${emptyBox('receipt','blue', q ? 'Nada encontrado.' : 'Nenhum lançamento neste mês.', q ? '' : '<button class="btn pri sm" data-act="add-tx">Lançar gasto ou receita</button>')}</section>`;
   return `${UI.lastImp ? `<div class="banner">${ic('check')}<span><b>${UI.lastImp.n} lançamentos importados.</b> Confira abaixo.</span><button class="btn sm" data-act="undo-imp">Desfazer</button><button class="icon-btn" data-act="close-imp" aria-label="Fechar aviso" style="width:30px;height:30px">${ic('x')}</button></div>` : ''}
-    <div class="toolrow" style="display:flex;gap:8px"><label class="search" style="flex:1">${ic('search')}<input id="search" type="search" placeholder="Buscar em todos os meses" value="${esc(UI.q)}" aria-label="Buscar lançamentos"></label><button class="btn" data-act="import-bank" title="Importar extrato do banco">${ic('doc')}<span>Importar</span></button><button class="btn" data-act="inbox" title="Ler notificação do banco">${ic('receipt')}<span>Notificação</span></button></div>
+    <div class="toolrow" style="display:flex;gap:8px"><label class="search" style="flex:1">${ic('search')}<input id="search" type="search" placeholder="Buscar em todos os meses" value="${esc(UI.q)}" aria-label="Buscar lançamentos"></label><button class="btn" data-act="import-bank" title="Importar extrato do banco">${ic('doc')}<span>Importar</span></button><button class="btn" data-act="inbox" title="Ler notificação do banco">${ic('receipt')}<span>Notificação</span></button><button class="btn" data-act="applepay" title="Importar compras do Apple Pay (atalho do iPhone)">${ic('card')}<span>Apple Pay</span></button></div>
     ${fltBar()}
     ${fltOn() || q ? `<div class="between"><span class="small muted">${tx.length} lançamento(s) ${fltOn() ? 'com os filtros' : ''}${q ? ` para “${esc(UI.q)}”` : ''}</span><button class="link" data-act="export-lanc">${ic('sheet')}Exportar</button></div>` : ''}
     ${q ? '' : `${monthNav()}
@@ -1129,8 +1131,8 @@ function dinOrc(){
 function vPatrimonio(){
   if (UI.pat === 'reco' || UI.pat === 'sim'){ UI.tab = 'investir'; UI.inv = UI.pat === 'reco' ? 'onde' : 'oferta'; UI.pat = 'inv'; return vInvestir(); }
   const P = patrimonio();
-  const seg = `<div class="seg subnav">${[['inv','Investimentos'],['moeda','Dólar e euro'],['evol','Evolução'],['cart','Carteira'],['metas','Metas'],['dividas','Dívidas']].map(([k,l])=>`<button class="${UI.pat===k?'on':''}" data-pat="${k}">${l}</button>`).join('')}</div>`;
-  const body = {inv:patInv, moeda:vMoeda, evol:patEvol, cart:patCart, reco:patReco, sim:simulator, metas:patMetas, dividas:patDividas}[UI.pat]();
+  const seg = `<div class="seg subnav">${[['inv','Investimentos'],['moeda','Dólar e euro'],['evol','Evolução'],['cart','Carteira'],['metas','Metas'],['dividas','Dívidas'],['fgts','FGTS e salário']].map(([k,l])=>`<button class="${UI.pat===k?'on':''}" data-pat="${k}">${l}</button>`).join('')}</div>`;
+  const body = {inv:patInv, moeda:vMoeda, evol:patEvol, cart:patCart, reco:patReco, sim:simulator, metas:patMetas, dividas:patDividas, fgts:patFgts}[UI.pat]();
   return `${head('Patrimônio', `Líquido <b class="money" style="color:var(--ink)">${brl(P.liquido)}</b>`)}${seg}${body}`;
 }
 const DIST_HUES = ['--h-green','--h-indigo','--h-blue','--h-orange','--h-purple','--h-teal','--h-pink','--h-yellow'];
@@ -1166,6 +1168,8 @@ function patInv(){
       <div class="flow-row">${tile('card','indigo')}<span>Faturas em aberto</span><b class="neg">− ${brl(P.faturas)}</b></div>
       <div class="flow-row">${tile('receipt','red')}<span>Dívidas</span><b class="neg">− ${brl(P.dividas)}</b></div>
       <div class="flow-row total"><span>Patrimônio líquido</span><b class="${P.liquido<0?'neg':''}">${brl(P.liquido)}</b></div>
+      ${P.fgts ? `<div class="flow-row" role="button" tabindex="0" data-pat="fgts">${tile('coins','teal')}<span>FGTS <small class="muted">(à parte: só sai no saque-aniversário ou nos casos da lei)</small></span><b>${brl(P.fgts)}</b></div>
+      <div class="flow-row"><span>Patrimônio com FGTS</span><b>${brl(P.comFgts)}</b></div>` : ''}
     </div></section>
     ${dist.length ? `<section class="card"><div class="card-head"><h3>Distribuição</h3></div><div class="stacked">${dist.map(([k,v],i)=>`<i style="width:${sum.lq?v/sum.lq*100:0}%;background:var(${DIST_HUES[i%DIST_HUES.length]})" title="${esc(k)}"></i>`).join('')}</div>
       <div class="list">${dist.map(([k,v],i)=>`<div class="flow-row" style="padding:7px 0;border:0"><span class="legend"><i style="background:var(${DIST_HUES[i%DIST_HUES.length]})"></i>${esc(k)}</span><b class="money" style="font-size:14.5px">${brl0(v)} <span class="muted" style="font-weight:400">· ${sum.lq?Math.round(v/sum.lq*100):0}%</span></b></div>`).join('')}</div></section>` : ''}
@@ -2109,11 +2113,11 @@ async function addPend(r, origem, silent){
 }
 function pendToTx(p, withId = true){
   const onde = String(p.onde||''), conta = onde.startsWith('c:') ? onde.slice(2) : '', cartao = onde.startsWith('k:') ? onde.slice(2) : '', card = cartao ? get(cartao) : null;
-  return {...(withId ? {id:uid('tx')} : {}), kind:'tx', tipo:p.tipo, valor:CALC.r2(p.valor), desc:p.desc, cat:p.cat, data:p.data, conta, cartao, pago:true, pag: card ? 'Crédito' : 'Pix', fatura: card ? CALC.faturaOf(card, p.data).key : '', obs:'Lido de notificação', ex:p.ex};
+  return {...(withId ? {id:uid('tx')} : {}), kind:'tx', tipo:p.tipo, valor:CALC.r2(p.valor), desc:p.desc, cat:p.cat, data:p.data, conta, cartao, pago:true, pag: card ? 'Crédito' : 'Pix', fatura: card ? CALC.faturaOf(card, p.data).key : '', obs: p.origem === 'applepay' ? 'Apple Pay' : 'Lido de notificação', ex:p.ex, ...(p.apLinha ? {apLinha:p.apLinha} : {})};
 }
 function pendCard(){
   const ps = all('pend').sort((a,b) => (b.criado||0) - (a.criado||0)); if (!ps.length) return '';
-  return `<section class="card" style="border-color:color-mix(in srgb,var(--warn) 35%,transparent)"><div class="card-head"><h3>Para aprovar</h3><span class="chip warn">${ps.length}</span></div><div class="list">${ps.map(p => `<div class="item" style="align-items:flex-start">${catTile(p.cat)}<div class="main"><div class="t">${esc(p.desc || 'Sem descrição')}${p.ex?'<span class="chip ex">exemplo</span>':''}</div><div class="m">${fmtD(p.data)} · ${esc(p.cat)} · ${esc(ondeName(p.onde))} · lido de ${p.origem === 'print' ? 'print' : 'texto'}</div><div class="actions" style="margin-top:8px"><button class="btn sm pri" data-pend="ok|${p.id}">${ic('check')}Aprovar</button><button class="btn sm" data-pend="edit|${p.id}">${ic('edit')}Corrigir</button><button class="btn sm ghost" data-pend="del|${p.id}" style="color:var(--neg)">Descartar</button></div></div><div class="amt ${p.tipo==='entrada'?'pos':''}">${p.tipo==='entrada'?'+ ':'− '}${brl(p.valor)}</div></div>`).join('')}</div></section>`;
+  return `<section class="card" style="border-color:color-mix(in srgb,var(--warn) 35%,transparent)"><div class="card-head"><h3>Para aprovar</h3><span class="row" style="gap:8px">${ps.length > 1 ? `<button class="btn sm pri" data-pend="all|">${ic('check')}Aprovar todas</button>` : ''}<span class="chip warn">${ps.length}</span></span></div><div class="list">${ps.map(p => `<div class="item" style="align-items:flex-start">${catTile(p.cat)}<div class="main"><div class="t">${esc(p.desc || 'Sem descrição')}${p.ex?'<span class="chip ex">exemplo</span>':''}</div><div class="m">${fmtD(p.data)} · ${esc(p.cat)} · ${esc(ondeName(p.onde))} · ${p.origem === 'applepay' ? 'Apple Pay' : 'lido de ' + (p.origem === 'print' ? 'print' : 'texto')}</div><div class="actions" style="margin-top:8px"><button class="btn sm pri" data-pend="ok|${p.id}">${ic('check')}Aprovar</button><button class="btn sm" data-pend="edit|${p.id}">${ic('edit')}Corrigir</button><button class="btn sm ghost" data-pend="del|${p.id}" style="color:var(--neg)">Descartar</button></div></div><div class="amt ${p.tipo==='entrada'?'pos':''}">${p.tipo==='entrada'?'+ ':'− '}${brl(p.valor)}</div></div>`).join('')}</div></section>`;
 }
 function formInbox(){
   openSheet({title:'Ler notificação do banco', fields:[{k:'texto', label:'Cole aqui o texto da notificação, SMS ou e-mail', type:'textarea', full:true}], saveLabel:'Ler texto',
@@ -2122,13 +2126,14 @@ function formInbox(){
       <div id="inbox-status" class="small muted" aria-live="polite"></div>
       <details class="callout"><summary style="font-weight:600;cursor:pointer">Compras com Apple Pay: automatizar pelo app Atalhos</summary>
         <ol style="margin:8px 0 0;padding-left:20px;line-height:1.55">
-          <li>No iPhone, abra <b>Atalhos › Automação › Nova automação › Transação</b> (iOS 17 ou mais novo).</li>
-          <li>Escolha os cartões da Carteira e marque <b>Executar imediatamente</b>.</li>
-          <li>Adicione a ação <b>Texto</b> com as variáveis <i>Quantia</i>, <i>Comerciante</i> e <i>Cartão</i>, uma por linha.</li>
-          <li>Adicione <b>Copiar para Área de Transferência</b> e, se quiser, <b>Mostrar notificação</b>.</li>
-          <li>Depois de pagar, abra a Caderneta, toque em <b>Ler notificação</b> e cole o texto.</li>
+          <li>No iPhone, abra <b>Atalhos › Automação › + › Transação</b>. Escolha os cartões e marque <b>Executar imediatamente</b>.</li>
+          <li>Ação <b>Formatar Data</b>: Data Atual, formato personalizado <code>yyyy-MM-dd</code>.</li>
+          <li>Ação <b>Texto</b>: <code>CADERNETA|</code><i>Quantia</i><code>|</code><i>Comerciante</i><code>|</code><i>Cartão ou Passe</i><code>|</code><i>Data Formatada</i></li>
+          <li>Ação <b>Obter Área de Transferência</b>, depois <b>Se</b> ela <i>contém</i> <code>CADERNETA|</code>: <b>Texto</b> com a Área de Transferência, uma linha nova e o Texto do passo 3, e <b>Copiar para Área de Transferência</b>. <b>Senão</b>: copie só o Texto do passo 3.</li>
+          <li>Opcional: <b>Mostrar Notificação</b> “Compra de <i>Quantia</i> em <i>Comerciante</i>”.</li>
+          <li>Depois, abra a Caderneta e toque em <b>Apple Pay</b> (em Lançamentos). As compras vão para “Para aprovar”.</li>
         </ol>
-        <p class="small muted" style="margin:8px 0 0">Os nomes podem variar um pouco conforme a versão do iOS. Para Pix e compras online, use o print.</p></details>
+        <p class="small muted" style="margin:8px 0 0">Os nomes podem variar um pouco conforme a versão do iOS. Para Pix e compras online, use o print ou cole a notificação.</p></details>
       <p class="foot" style="margin:0">Nada entra direto nas suas finanças: tudo vai para “Para aprovar” no Início, onde você confere, corrige e aprova.</p></div>`,
     onSave: v => { const r = parseBank(v.texto); if (!r) return 'Não encontrei um valor em reais no texto. Confira se colou a mensagem inteira.'; addPend(r, 'texto'); }});
 }
@@ -2154,6 +2159,7 @@ Regras: "valor" é número com ponto decimal; "tipo" é "entrada" só para dinhe
   }
 }
 async function handlePend(act, id){
+  if (act === 'all'){ const ps = all('pend'); if (ps.some(p => !p.onde)) return toast('Tem compra sem conta ou cartão: use “Corrigir” nela primeiro'); await putMany(ps.map(p => pendToTx(p))); delMany(ps.map(p => p.id)); toast(`${ps.length} lançamento(s) aprovados`); return; }
   const p = get(id); if (!p) return;
   if (act === 'del'){ del(id); toast('Descartado'); return; }
   if (act === 'ok'){ await putMany([pendToTx(p)]); del(id); toast('Lançado'); return; }
@@ -3660,7 +3666,7 @@ const SIDE = [
   {tab:'inicio', label:'Início', icon:'home'},
   {tab:'dinheiro', label:'Dinheiro', icon:'wallet', key:'din', subs:[['lanc','Lançamentos'],['caixa','Fluxo de caixa'],['apagar','A pagar'],['contas','Contas'],['cartoes','Cartões'],['parc','Parcelas ativas'],['div','Divididos'],['assin','Fixos e assinaturas'],['orc','Orçamento'],['conc','Conciliação']]},
   {tab:'planejar', label:'Planejar', icon:'chart', key:'plan', subs:PLAN_TABS},
-  {tab:'patrimonio', label:'Patrimônio', icon:'pie', key:'pat', subs:[['inv','Investimentos'],['moeda','Dólar e euro'],['evol','Evolução'],['cart','Carteira'],['metas','Metas'],['dividas','Dívidas']]},
+  {tab:'patrimonio', label:'Patrimônio', icon:'pie', key:'pat', subs:[['inv','Investimentos'],['moeda','Dólar e euro'],['evol','Evolução'],['cart','Carteira'],['metas','Metas'],['dividas','Dívidas'],['fgts','FGTS e salário']]},
   {tab:'investir', label:'Investir', icon:'trend', key:'inv', subs:[['hoje','Hoje'],['curso','Curso'],['onde','Onde investir'],['oferta','Simular'],['acoes','Ações'],['fii','FIIs'],['div','Dividendos'],['cripto','Cripto'],['ferr','Ferramentas'],['fontes','Fontes']]},
   {tab:'pontos', label:'Milhas', icon:'star', key:'mil', subs:[['carteira','Carteira'],['mov','Movimentos'],['camp','Bônus'],['emis','Emissões'],['metas','Metas'],['vendas','Vendas'],['clubes','Clubes'],['cpf','Beneficiários'],['calc','Simular']]},
   {tab:'viagens', label:'Viagens', icon:'plane', key:'vtab', subs:[['viagens','Viagens'],['comp','Comparativo'],['orc','Orçamentos'],['precos','Monitor de preços'],['docs','Documentos']]},
@@ -4279,6 +4285,7 @@ function insights(){
   for (const c of all('cartao').filter(c => c.ativo !== false)){ const fs = FIN.faturasDoCartao(c, TX()), atual = CALC.faturaOf(c, t).key, f = fs.find(x => x.key === atual), prev = fs.filter(x => x.key < atual).slice(-3); if (!f || prev.length < 2) continue; const avg = prev.reduce((a, x) => a + x.total, 0) / prev.length; if (avg > 300 && f.total > avg * 1.4) out.push({p:2.4, icon:'card', hue:'red', t:`Fatura ${c.nome} já está ${Math.round((f.total / avg - 1) * 100)}% acima da média`, m:`${brl0(f.total)} até agora, contra ${brl0(avg)} nas últimas faturas.`, go:'dinheiro:cartoes'}); }
   metaAlerts().forEach(({g, r}) => out.push({p:2.7, icon:'target', hue:'orange', t:`Meta “${g.nome}” fora do ritmo`, m:`Deveria ter ≈ ${brl0(r.esp)} e tem ${brl0(g.acumulado)}. Para chegar no prazo: ${brl0(r.comRend)}/mês investindo a 100% do CDI.`, go:'patrimonio:metas'}));
   diversAlerts().forEach(a => out.push({p: a.bad ? 3.2 : 1, icon: a.bad ? 'alert' : 'globe', hue: a.bad ? 'red' : 'blue', t:a.t, m:a.m, go:'patrimonio:cart'}));
+  try { fgInsights().forEach(x => out.push(x)); } catch(e){}
   return out.sort((a, b) => b.p - a.p);
 }
 const insRow = x => `<div class="item" role="button" tabindex="0" ${x.edit ? `data-edit="tx" data-id="${x.edit}"` : `data-goto="${x.go}"`} style="align-items:flex-start">${tile(x.icon, x.hue)}<div class="main"><div class="t">${esc(x.t)}</div><div class="m">${esc(x.m)}</div></div>${ic('chevron').replace('class="ic"', 'class="ic chev"')}</div>`;
@@ -4443,7 +4450,7 @@ let SNAP_DAY = '';
 async function snapNow(){
   if (!S.key) return; SNAP_DAY = today();
   const P = patrimonio(), id = 'snap_' + ym(today()), cur = get(id), r = v => Math.round(v);
-  const nv = {contas:r(P.contas), inv:r(P.inv), faturas:r(P.faturas), dividas:r(P.dividas), liquido:r(P.liquido), pts:r(P.pts)};
+  const nv = {contas:r(P.contas), inv:r(P.inv), faturas:r(P.faturas), dividas:r(P.dividas), liquido:r(P.liquido), pts:r(P.pts), fgts:r(P.fgts || 0)};
   if (cur && Object.keys(nv).every(k => cur[k] === nv[k])) return;
   if (![...S.items.values()].some(i => ['tx','inv','conta'].includes(i.kind))) return;
   await put({id, kind:'snap', m:ym(today()), ...nv});
@@ -4590,7 +4597,7 @@ function metaAlerts(){ return all('meta').filter(g => g.status !== 'concluida').
 const origemTx = t => t.imp ? 'importado' : /notifica/i.test(t.obs || '') ? 'notificacao' : t.rec ? 'fixo' : isParc(t) ? 'parcela' : t.grupo ? 'repetido' : 'manual';
 const ORIG_L = {manual:'Manual', importado:'Importado', notificacao:'Notificação', fixo:'Fixo', parcela:'Parcela', repetido:'Repetido', previsto:'Previsto (estimado)'};
 const LOG_KINDS = new Set(['tx','inv','conta','cartao','rec','meta','divida','trip','tcost','pmov','prog','bud','fx','orc']);
-const KIND_L = {tx:'lançamento', inv:'investimento', conta:'conta', cartao:'cartão', rec:'fixo', meta:'meta', divida:'dívida', trip:'viagem', tcost:'gasto de viagem', pmov:'movimento de pontos', prog:'programa', bud:'limite', fx:'compra de moeda', orc:'orçamento de viagem'};
+const KIND_L = {tx:'lançamento', inv:'investimento', conta:'conta', cartao:'cartão', rec:'fixo', meta:'meta', divida:'dívida', salario:'salário', fgtsmov:'lançamento do FGTS', fgtscfg:'ajuste do FGTS', trip:'viagem', tcost:'gasto de viagem', pmov:'movimento de pontos', prog:'programa', bud:'limite', fx:'compra de moeda', orc:'orçamento de viagem'};
 function logEntries(list){
   const out = [], cnt = {};
   for (const it of list){
@@ -4718,11 +4725,228 @@ function coberturaHtml(falta, quando){
 }
 
 
+/* ===================== v15: SALÁRIO E FGTS ===================== */
+// Histórico de salário (reajuste na data-base, valor real informado quando sai) + FGTS: saldo, depósitos, rendimento (JAM),
+// distribuição de resultados e projeção do saque-aniversário. O FGTS aparece à parte do patrimônio líquido, porque não é dinheiro livre.
+const FG_MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const FG_FAIXAS = [[500,.5,0],[1000,.4,50],[5000,.3,150],[10000,.2,650],[15000,.15,1150],[20000,.1,1900],[Infinity,.05,2900]];
+const INSS26 = [[1621.00,.075],[2902.84,.09],[4354.27,.12],[8475.55,.14]];
+const IRRF26 = [[2428.80,0,0],[2826.65,.075,182.16],[3751.05,.15,394.16],[4664.68,.225,675.49],[Infinity,.275,908.73]];
+const FG_DEF = {mesAniv:6, modal:'aniversario', jam:'', dataBase:5, reajModo:'auto', reajManual:5, dep:0, descFixos:0, bloq:0, saldo:'', saldoData:''};
+const fgCfg = () => ({...FG_DEF, ...(get('fgts_cfg') || {})});
+const fgMesNome = m => FG_MESES[(+m || 1) - 1];
+const ymLabel = m => m ? `${fgMesNome(+m.slice(5))}/${m.slice(0, 4)}` : '—';
+const hasTotal = x => x.total !== undefined && x.total !== null && x.total !== '';
+
+/* ---- impostos 2026 ---- */
+function inssCalc(b){ let t = 0, prev = 0; for (const [lim, a] of INSS26){ if (b > prev) t += Math.floor((Math.min(b, lim) - prev) * a * 100 + 1e-6) / 100; prev = lim; } return CALC.r2(t); } // cada faixa truncada nos centavos, como na folha
+function irCalc(bruto, inss, dep = 0, simpl = true){
+  const ded = inss + dep * 189.59, base = bruto - (simpl ? Math.max(ded, 607.20) : ded);
+  const f = IRRF26.find(([lim]) => base <= lim); let ir = Math.max(0, base * f[1] - f[2]);
+  if (bruto <= 5000) ir = 0; else if (bruto <= 7350) ir = Math.max(0, ir - (978.62 - 0.133145 * bruto)); // redutor da Lei 15.270/2025
+  return CALC.r2(ir);
+}
+function salLiquido(bruto){ const c = fgCfg(), dep = +c.dep || 0, outros = +c.descFixos || 0, inss = inssCalc(bruto), ir = irCalc(bruto, inss, dep); return {bruto, inss, ir, outros, liq:CALC.r2(bruto - inss - ir - outros)}; }
+function decimo(bruto){ const dep = +fgCfg().dep || 0, inss = inssCalc(bruto), ir = irCalc(bruto, inss, dep, false), p1 = CALC.r2(bruto / 2); return {p1, inss, ir, p2:CALC.r2(bruto - p1 - inss - ir)}; }
+
+/* ---- salário ---- */
+const salList = () => all('salario').sort((a, b) => a.vig < b.vig ? -1 : a.vig > b.vig ? 1 : 0);
+function salReajustes(){ const L = salList(); return L.slice(1).map((s, i) => ({s, de:+L[i].valor, pct:(+s.valor / +L[i].valor - 1) * 100})); }
+function salEstPct(){
+  const c = fgCfg(); if (c.reajModo === 'manual') return +c.reajManual || 0;
+  const r = salReajustes().filter(x => +x.s.vig.slice(5) === +c.dataBase && x.s.motivo !== 'promocao' && x.pct > 0).slice(-3);
+  return r.length ? r.reduce((a, x) => a + x.pct, 0) / r.length : (+c.reajManual || 5);
+}
+function salAt(m){
+  const L = salList(); if (!L.length) return null;
+  let base = null; for (const s of L) if (s.vig <= m) base = s;
+  if (!base) return {valor:+L[0].valor, est:false};
+  const last = L[L.length - 1]; if (base !== last) return {valor:+base.valor, est:false};
+  const c = fgCfg(), p = salEstPct() / 100, db = String(c.dataBase).padStart(2, '0');
+  let v = +last.valor, cur = `${last.vig.slice(0, 4)}-${db}`, est = false;
+  if (cur <= last.vig) cur = `${+cur.slice(0, 4) + 1}-${db}`;
+  while (cur <= m){ v *= 1 + p; est = true; cur = `${+cur.slice(0, 4) + 1}-${db}`; }
+  return {valor:CALC.r2(v), est};
+}
+function salPendente(){
+  const L = salList(); if (!L.length) return null;
+  const c = fgCfg(), t = today(), y = +t.slice(0, 4), db = `${y}-${String(c.dataBase).padStart(2, '0')}`;
+  if (ym(t) <= db) return null; // o reajuste da competência só aparece no pagamento do mês seguinte
+  return L[L.length - 1].vig >= db ? null : db;
+}
+
+/* ---- FGTS: lançamentos e saldo ---- */
+const fgMovs = () => all('fgtsmov').sort((a, b) => a.data === b.data ? (+a.seq || 0) - (+b.seq || 0) : a.data < b.data ? -1 : 1);
+function fgSaldo(){
+  const c = fgCfg(), L = fgMovs(), wt = L.filter(hasTotal), base = wt[wt.length - 1];
+  let saldo = base ? +base.total : 0, data = base ? base.data : '';
+  if (c.saldo !== '' && c.saldo != null && c.saldoData && (!data || c.saldoData > data)){ saldo = +c.saldo; data = c.saldoData; }
+  for (const x of L) if (!hasTotal(x) && x.data > data) saldo += +x.valor || 0;
+  return {saldo:CALC.r2(saldo), data, ok: !!(L.length || (c.saldo !== '' && c.saldo != null))};
+}
+function fgJamRate(){
+  const c = fgCfg(); if (c.jam !== '' && c.jam != null && +c.jam > 0) return +c.jam / 100;
+  const r = fgMovs().filter(x => x.tipo === 'jam' && +x.taxa > 0).slice(-6);
+  return r.length ? r.reduce((a, x) => a + +x.taxa, 0) / r.length : 0.0041;
+}
+function fgSaqueCalc(saldo){ const f = FG_FAIXAS.find(([lim]) => saldo <= lim); return {aliq:f[1], fixa:f[2], valor:CALC.r2(saldo * f[1] + f[2])}; }
+function fgNextAniv(){ const c = fgCfg(), t = today(), mm = String(c.mesAniv).padStart(2, '0'); let d = `${t.slice(0, 4)}-${mm}-01`; if (d <= t) d = `${+t.slice(0, 4) + 1}-${mm}-01`; return d; }
+// Projeta do último saldo conhecido até o 1º dia do mês do aniversário: depósito de 8% no dia 7 (13º: metade com novembro, metade com dezembro) e JAM no dia 21.
+function fgProjecao(){
+  const S0 = fgSaldo(), ate = fgNextAniv(), rate = fgJamRate(), rows = [];
+  let saldo = S0.saldo, m = ym(S0.data || today());
+  const comps = new Set(fgMovs().filter(x => x.tipo === 'deposito' && x.comp).map(x => x.comp));
+  for (let i = 0; i < 30 && `${m}-01` < ate; i++, m = mAdd(m, 1)){
+    let dep = 0, jam = 0; const comp = mAdd(m, -1), dDep = `${m}-07`, dJam = `${m}-21`;
+    if (dDep > (S0.data || '') && dDep < ate && !comps.has(comp)){ const s = salAt(comp); if (s){ dep = s.valor * .08; const mo = +comp.slice(5); if (mo === 11 || mo === 12) dep += s.valor * .04; } }
+    saldo += dep;
+    if (dJam > (S0.data || '') && dJam < ate){ jam = saldo * rate; saldo += jam; }
+    if (dep || jam) rows.push({m, dep:CALC.r2(dep), jam:CALC.r2(jam), saldo:CALC.r2(saldo)});
+  }
+  const c = fgCfg(), sq = fgSaqueCalc(saldo), bloq = +c.bloq || 0;
+  return {rows, saldoFinal:CALC.r2(saldo), ate, rate, ...sq, bloq, liquido:Math.max(0, CALC.r2(sq.valor - bloq))};
+}
+function fgUltimos12(){
+  const ini = addDays(today(), -365), L = fgMovs().filter(x => x.data > ini), sum = t => L.filter(x => x.tipo === t).reduce((a, x) => a + (+x.valor || 0), 0);
+  return {dep:sum('deposito'), jam:sum('jam'), dist:sum('distribuicao'), saque:-sum('saque')};
+}
+
+/* ---- importar extrato do FGTS (PDF ou texto da Caixa) ---- */
+const FG_MES_N = {JANEIRO:1, FEVEREIRO:2, MARCO:3, 'MARÇO':3, ABRIL:4, MAIO:5, JUNHO:6, JULHO:7, AGOSTO:8, SETEMBRO:9, OUTUBRO:10, NOVEMBRO:11, DEZEMBRO:12};
+const fgNum = s => { const neg = /-/.test(s); const v = Number(String(s).replace(/[^\d,]/g, '').replace(',', '.')); return neg ? -v : v; };
+function fgParse(lines){
+  const out = [], RX = /^(\d{2})\/(\d{2})\/(\d{4})\s+(.*?)\s*(-?\s?R\$\s?-?[\d.]+,\d{2})\s+(-?\s?R\$\s?-?[\d.]+,\d{2})\s*$/;
+  lines.forEach((ln, i) => {
+    const m = String(ln).trim().match(RX); if (!m) return;
+    let desc = m[4].trim(); if (!desc) desc = [lines[i - 1], lines[i + 1]].filter(x => x && !RX.test(String(x).trim())).join(' ').trim();
+    if (!/[A-Za-z]/.test(desc) && lines[i - 1]) desc = String(lines[i - 1]).trim();
+    const D = desc.toUpperCase(), up = D + ' ' + String(lines[i - 1] || '').toUpperCase() + ' ' + String(lines[i + 1] || '').toUpperCase();
+    const tipo = /SAQUE/.test(D) ? 'saque' : /DIST RESULTADO|DIST\. RESULTADO/.test(up) ? 'distribuicao' : /DEPOSITO/.test(D) ? 'deposito' : /JAM/.test(D) ? 'jam' : 'outro';
+    const x = {data:`${m[3]}-${m[2]}-${m[1]}`, desc:desc.replace(/\s+/g, ' '), valor:fgNum(m[5]), total:fgNum(m[6]), tipo};
+    const cm = D.match(/DEPOSITO\s+(?:EM ATRASO\s+)?([A-ZÇ]+)\s+(\d{4})/); if (tipo === 'deposito' && cm && FG_MES_N[cm[1]]) x.comp = `${cm[2]}-${String(FG_MES_N[cm[1]]).padStart(2, '0')}`;
+    const tx = D.match(/CREDITO DE JAM\s+([\d]+,\d+)/); if (tx) x.taxa = Number(tx[1].replace(',', '.'));
+    out.push(x);
+  });
+  return out;
+}
+async function fgImportFile(file){
+  if (!file) return;
+  try {
+    const lines = /\.pdf$/i.test(file.name) || file.type === 'application/pdf' ? await pdfLines(file) : (await file.text()).split(/\r?\n/);
+    const rows = fgParse(lines);
+    if (!rows.length) return toast('Não encontrei lançamentos do FGTS nesse arquivo. Use o extrato do app FGTS (Gerar extrato PDF).');
+    const key = x => `${x.data}|${CALC.r2(x.valor)}|${CALC.r2(x.total)}`, have = new Set(fgMovs().map(key));
+    const novos = rows.map((x, i) => ({...x, seq:i})).filter(x => !have.has(key(x))).map(x => ({...x, id:uid('fgm'), kind:'fgtsmov'}));
+    if (novos.length) await putMany(novos);
+    toast(novos.length ? `${novos.length} lançamento(s) do FGTS importados${rows.length - novos.length ? `, ${rows.length - novos.length} já existiam` : ''}` : 'Esse extrato já estava todo importado');
+    if (novos.length && !salList().length) setTimeout(() => { if (confirm('Quer montar o seu histórico de salário a partir dos depósitos do FGTS (8% do salário)? Você pode corrigir os valores depois.')) salFromFgts(); }, 300);
+  } catch(e){ console.error(e); toast('Não consegui ler o arquivo. Tente o PDF gerado no app FGTS.'); }
+}
+// Salário ≈ depósito ÷ 8%. Considera só meses com um depósito normal (fora 13º) e muda de nível quando o novo valor se repete no mês seguinte.
+async function salFromFgts(){
+  const by = {}; fgMovs().filter(x => x.tipo === 'deposito' && x.comp).forEach(x => (by[x.comp] = by[x.comp] || []).push(+x.valor));
+  const ks = Object.keys(by).sort().filter(k => by[k].length === 1 && !['11', '12'].includes(k.slice(5)));
+  const have = new Set(salList().map(s => s.vig)), out = []; let lvl = null;
+  ks.forEach((k, i) => {
+    const v = by[k][0]; if (lvl !== null && Math.abs(v / lvl - 1) <= .01) return;
+    const nx = ks.slice(i + 1, i + 4).map(j => by[j][0]);
+    if (nx.length && !nx.some(n => Math.abs(n / v - 1) <= .01)) return;
+    lvl = v; if (!have.has(k)) out.push({id:uid('sal'), kind:'salario', vig:k, valor:CALC.r2(v / .08), motivo:'fgts', obs:'calculado pelo depósito do FGTS'});
+  });
+  if (!out.length) return toast('Nada novo para montar: o histórico já cobre os depósitos.');
+  await putMany(out); toast(`${out.length} salário(s) adicionados ao histórico. Confira os valores.`);
+}
+
+/* ---- formulários ---- */
+const FG_MOT = [['dissidio','Reajuste da data-base'],['promocao','Promoção ou mérito'],['admissao','Admissão'],['fgts','Calculado pelo FGTS'],['outro','Outro']];
+function formSal(s){
+  const isNew = !s; s = s || {vig:ym(today()), motivo:'dissidio'};
+  const fields = [
+    {k:'vig', label:'Vale a partir da competência', type:'month', hint:'Ex.: maio, se o reajuste veio na folha de maio (paga em junho)'},
+    {k:'valor', label:'Salário bruto (R$)', type:'number'},
+    {k:'motivo', label:'Motivo', type:'select', options:FG_MOT},
+    {k:'obs', label:'Observação (opcional)', full:true},
+  ];
+  openSheet({title:isNew ? 'Novo salário' : 'Editar salário', fields, data:s, onDelete:isNew ? null : () => del(s.id),
+    onInput: v => { const L = salList().filter(x => x.id !== s.id && x.vig < (v.vig || '')), ant = L[L.length - 1], h = $('#w-valor .hint') || (() => { const e = document.createElement('span'); e.className = 'hint'; $('#w-valor')?.appendChild(e); return e; })(); if (h) h.innerHTML = ant && v.valor > 0 ? `${pctTxt((v.valor / ant.valor - 1) * 100)} sobre ${brl(ant.valor)} · líquido estimado ${brl(salLiquido(v.valor).liq)}` : v.valor > 0 ? `Líquido estimado ${brl(salLiquido(v.valor).liq)}` : '&nbsp;'; },
+    onSave: v => { if (!/^\d{4}-\d{2}$/.test(v.vig || '')) return 'Informe a competência (mês e ano).'; if (!(v.valor > 0)) return 'Informe o salário bruto.'; put({...s, ...v, valor:CALC.r2(v.valor), kind:'salario', id:s.id || uid('sal')}); }});
+}
+function formFgtsMov(x){
+  const isNew = !x; x = x || {data:today(), tipo:'deposito'};
+  const fields = [
+    {k:'tipo', label:'Tipo', type:'select', options:[['deposito','Depósito do empregador'],['jam','Rendimento (JAM)'],['distribuicao','Distribuição de resultados'],['saque','Saque'],['outro','Outro']]},
+    {k:'valor', label:'Valor (R$)', type:'number', hint:'Saque: informe positivo, a Caderneta desconta'},
+    {k:'data', label:'Data', type:'date'},
+    {k:'comp', label:'Competência (depósitos)', type:'month'},
+    {k:'total', label:'Saldo depois deste lançamento (opcional)', type:'number', hint:'Está no extrato, coluna Total. Deixa o saldo exato'},
+    {k:'desc', label:'Descrição (opcional)', full:true},
+  ];
+  const d = {...x, valor: x.tipo === 'saque' ? Math.abs(+x.valor || 0) || '' : x.valor};
+  openSheet({title:isNew ? 'Lançamento do FGTS' : 'Editar lançamento do FGTS', fields, data:d, onDelete:isNew ? null : () => del(x.id),
+    onInput: v => showF('comp', v.tipo === 'deposito'),
+    onSave: v => { if (!(v.valor > 0)) return 'Informe o valor.'; const valor = v.tipo === 'saque' ? -Math.abs(v.valor) : Math.abs(v.valor); put({...x, ...v, valor:CALC.r2(valor), comp: v.tipo === 'deposito' ? v.comp : '', seq: x.seq ?? 999, kind:'fgtsmov', id:x.id || uid('fgm')}); }});
+}
+function formFgtsCfg(){
+  const c = fgCfg(), meses = FG_MESES.map((n, i) => [i + 1, cap(n)]);
+  const fields = [
+    {k:'modal', label:'Modalidade', type:'select', options:[['aniversario','Saque-aniversário'],['rescisao','Saque-rescisão']]},
+    {k:'mesAniv', label:'Mês do seu aniversário', type:'select', options:meses},
+    {k:'bloq', label:'Bloqueado para antecipação no próximo saque (R$)', type:'number', hint:'Zero se não tem empréstimo do FGTS. Aparece no app FGTS como “consignado em garantia”'},
+    {k:'saldo', label:'Saldo do FGTS informado à mão (R$)', type:'number', hint:'Opcional. Se importar o extrato, o saldo vem dele'},
+    {k:'saldoData', label:'Data desse saldo', type:'date'},
+    {k:'jam', label:'Rendimento (JAM) ao mês (%)', type:'number', hint:`Em branco: média dos últimos créditos (${pct(fgJamRate() * 100)})`},
+    {k:'dataBase', label:'Mês do reajuste do salário (competência)', type:'select', options:meses, hint:'O reajuste da folha de maio é pago em junho'},
+    {k:'reajModo', label:'Reajuste estimado dos próximos anos', type:'select', options:[['auto','Média dos últimos 3 reajustes da data-base'],['manual','Percentual que eu informar']]},
+    {k:'reajManual', label:'Percentual (%)', type:'number'},
+    {k:'dep', label:'Dependentes no IR', type:'number', hint:'Usado no líquido e no 13º'},
+    {k:'descFixos', label:'Outros descontos fixos do holerite (R$)', type:'number', hint:'Plano, seguro, refeição… o que se repete todo mês. Deixe de fora o que varia (ex.: farmácia)'},
+  ];
+  openSheet({title:'Ajustes do FGTS e salário', fields, data:c, onInput: v => showF('reajManual', v.reajModo === 'manual'),
+    onSave: v => { put({...c, ...v, mesAniv:+v.mesAniv, dataBase:+v.dataBase, kind:'fgtscfg', id:'fgts_cfg'}); }});
+}
+
+/* ---- tela ---- */
+function patFgts(){
+  const S0 = fgSaldo(), sal = salAt(ym(today())), c = fgCfg(), L = salList();
+  const acts = `<div class="actions" style="flex-wrap:wrap"><label class="btn pri sm" style="cursor:pointer">${ic('doc')}Importar extrato do FGTS<input id="fg-file" type="file" accept=".pdf,.txt" hidden></label><button class="btn sm" data-act="add-fgtsmov">${ic('plus')}Lançamento</button><button class="btn sm" data-act="add-sal">${ic('plus')}Salário</button><button class="btn sm" data-act="fgts-cfg">${ic('gear')}Ajustes</button></div>`;
+  if (!S0.ok && !L.length) return acts + `<section class="card">${emptyBox('coins','green','Importe o extrato do app FGTS (Gerar extrato PDF) para ver o saldo, os depósitos, o rendimento e quanto vai receber no próximo saque-aniversário. O histórico de salário pode ser montado a partir dos depósitos.')}</section>`;
+  const P = fgProjecao(), u = fgUltimos12(), pend = salPendente(), nl = sal ? salLiquido(sal.valor) : null, d13 = sal ? decimo(sal.valor) : null;
+  const anivM = ym(P.ate), reaj = salReajustes();
+  const hero = c.modal === 'aniversario'
+    ? `<section class="card hero"><div class="card-head"><span class="label">Saque-aniversário em ${ymLabel(anivM)}</span><span class="chip">estimativa</span></div><div class="big">${money(P.liquido)}</div>
+       <div class="small muted" style="margin-top:6px">Saldo projetado em 1º de ${fgMesNome(c.mesAniv)}: <b class="money">${brl(P.saldoFinal)}</b> · ${pct(P.aliq * 100)} + parcela fixa de ${brl0(P.fixa)} = <span class="money">${brl(P.valor)}</span>${P.bloq ? ` − ${brl(P.bloq)} bloqueados para antecipação` : ''}</div>
+       <div class="small muted">Sai do 1º dia útil de ${fgMesNome(c.mesAniv)} até o último dia útil de ${fgMesNome((+c.mesAniv + 1) % 12 + 1)}.</div></section>`
+    : `<section class="card hero"><div class="card-head"><span class="label">Saque-rescisão</span></div><div class="big">${money(S0.saldo)}</div><div class="small muted" style="margin-top:6px">Todo o saldo fica disponível em caso de demissão sem justa causa (mais a multa de 40%).</div></section>`;
+  const kp = `<div class="kpis kpis4">${kpi('coins','green','Saldo do FGTS', brl0(S0.saldo), S0.data ? `em ${fmtD(S0.data)}` : 'informado à mão')}${kpi('bank','blue','Depósito mensal', sal ? brl0(sal.valor * .08) : '—', sal ? `8% de ${brl0(sal.valor)}` : 'cadastre o salário')}${kpi('trend','teal','Rendeu em 12 meses', brl0(u.jam + u.dist), `JAM ${brl0(u.jam)} + distribuição ${brl0(u.dist)}`)}${kpi('wallet','indigo','Salário', sal ? brl0(sal.valor) : '—', nl ? `líquido ≈ ${brl0(nl.liq)}${sal.est ? ' · projetado' : ''}` : 'sem histórico')}</div>`;
+  const proj = P.rows.length ? `<section class="card"><div class="card-head"><h3>Até o saque de ${fgMesNome(c.mesAniv)}</h3><span class="label">JAM ${pct(CALC.r2(P.rate * 100 * 1000) / 1000)} ao mês</span></div><table class="mini"><tr><td class="muted">Mês</td><td class="muted">Depósito · JAM · saldo</td></tr>${P.rows.map(r => `<tr><td>${cap(ymLabel(r.m))}</td><td><span class="money">${r.dep ? '+' + brl0(r.dep) : '—'} · +${brl0(r.jam)} · <b>${brl0(r.saldo)}</b></span></td></tr>`).join('')}</table><p class="foot" style="margin:8px 0 0">Depósito de 8% do salário no dia 7 do mês seguinte (o 13º entra metade em dezembro, metade em janeiro) e JAM no dia 21. A distribuição de resultados sai em julho, depois do saque.</p></section>` : '';
+  const salCard = `<section class="card"><div class="card-head"><h3>Salário</h3><button class="link" data-act="add-sal">Novo${ic('chevron')}</button></div>
+    ${pend ? `<div class="callout" style="margin-bottom:10px">${tile('alert','orange')} <b>Saiu o reajuste de ${ymLabel(pend)}?</b> Informe o novo salário para trocar a estimativa de ${pct(CALC.r2(salEstPct()))} pelo valor real. <button class="btn sm pri" data-act="add-sal" style="margin-top:6px">Informar salário</button></div>` : ''}
+    ${nl ? `<table class="mini"><tr><td>Bruto${sal.est ? ' <span class="chip">projetado</span>' : ''}</td><td>${brl(nl.bruto)}</td></tr><tr><td>INSS</td><td>− ${brl(nl.inss)}</td></tr><tr><td>IR</td><td>− ${brl(nl.ir)}</td></tr>${nl.outros ? `<tr><td>Outros descontos fixos</td><td>− ${brl(nl.outros)}</td></tr>` : ''}<tr><td><b>Líquido estimado</b></td><td><b>${brl(nl.liq)}</b></td></tr><tr><td>13º · 1ª parcela (até 30/11)</td><td>${brl(d13.p1)}</td></tr><tr><td>13º · 2ª parcela (até 20/12)</td><td>${brl(d13.p2)}</td></tr></table>
+    <div class="small muted" style="margin-top:8px">Próximo reajuste estimado: <b>${pct(CALC.r2(salEstPct()))}</b> em ${fgMesNome(c.dataBase)} (${c.reajModo === 'manual' ? 'informado por você' : 'média dos últimos reajustes da data-base'}) → bruto ${brl0(sal.valor * (1 + salEstPct() / 100))}, líquido ≈ <b>${brl0(salLiquido(sal.valor * (1 + salEstPct() / 100)).liq)}</b> (tabelas de 2026). ${nl.outros ? 'Descontos que variam, como farmácia, ficam de fora: lance como gasto.' : 'Plano, seguro e refeição entram em Ajustes › Outros descontos fixos.'}</div>` : `<div class="small muted">Cadastre o salário ou monte o histórico pelos depósitos do FGTS.</div>`}
+    ${fgMovs().some(x => x.tipo === 'deposito') ? `<button class="btn sm" data-act="sal-from-fgts" style="margin-top:10px">${ic('sparkle')}Completar histórico pelos depósitos do FGTS</button>` : ''}
+  </section>`;
+  const hist = L.length ? `<section class="card"><div class="card-head"><h3>Histórico de salário</h3><span class="label">${L.length} registro(s)</span></div><div class="list">${L.slice().reverse().map(s => { const r = reaj.find(x => x.s.id === s.id); return `<div class="item" role="button" tabindex="0" data-edit="salario" data-id="${s.id}">${tile(s.motivo === 'promocao' ? 'medal' : 'trend', s.motivo === 'promocao' ? 'purple' : 'green')}<div class="main"><div class="t">${cap(ymLabel(s.vig))}</div><div class="m">${esc((FG_MOT.find(m => m[0] === s.motivo) || [, ''])[1])}${s.obs ? ' · ' + esc(s.obs) : ''}</div></div><div class="amt"><div>${brl(s.valor)}</div>${r ? `<div class="m ${r.pct >= 0 ? 'pos' : 'neg'}">${pctTxt(r.pct)}</div>` : ''}</div></div>`; }).join('')}</div></section>` : '';
+  const movs = fgMovs(), last = movs.slice(-12).reverse(), TL = {deposito:['bank','blue'], jam:['trend','teal'], distribuicao:['coins','green'], saque:['cash','orange'], outro:['dots','gray']};
+  const ext = movs.length ? `<section class="card"><div class="card-head"><h3>Extrato do FGTS</h3><span class="label">${movs.length} lançamento(s)</span></div><div class="list">${last.map(x => `<div class="item" role="button" tabindex="0" data-edit="fgtsmov" data-id="${x.id}">${tile(...(TL[x.tipo] || TL.outro))}<div class="main"><div class="t">${esc(x.desc || x.tipo)}</div><div class="m">${fmtD(x.data)}${hasTotal(x) ? ` · saldo ${brl0(x.total)}` : ''}</div></div><div class="amt ${+x.valor < 0 ? 'neg' : ''}">${+x.valor < 0 ? '−' : '+'}${brl(Math.abs(+x.valor))}</div></div>`).join('')}</div><p class="foot" style="margin:8px 0 0">Mostrando os 12 mais recentes. Importar de novo o extrato só acrescenta o que é novo.</p></section>` : '';
+  const yrs = (() => { const by = {}; movs.forEach(x => { const y = x.data.slice(0, 4), o = by[y] = by[y] || {dep:0, rend:0, saq:0}; if (x.tipo === 'deposito') o.dep += +x.valor; else if (x.tipo === 'jam' || x.tipo === 'distribuicao') o.rend += +x.valor; else if (x.tipo === 'saque') o.saq -= +x.valor; }); return Object.entries(by).sort((a, b) => b[0] - a[0]).slice(0, 6); })();
+  const anos = yrs.length ? `<section class="card"><div class="card-head"><h3>Por ano</h3></div><table class="mini"><tr><td class="muted">Ano</td><td class="muted">Depósitos · rendimento · saques</td></tr>${yrs.map(([y, o]) => `<tr><td>${y}</td><td><span class="money">${brl0(o.dep)} · ${brl0(o.rend)} · ${o.saq ? '−' + brl0(o.saq) : '—'}</span></td></tr>`).join('')}</table></section>` : '';
+  return `${acts}${kp}<div class="dash"><div class="col">${hero}${proj}${ext}</div><div class="col">${salCard}${hist}${anos}
+    <p class="foot" style="margin:0">O FGTS aparece no Patrimônio à parte do patrimônio líquido: é seu, mas só sai no saque-aniversário, na compra de imóvel ou nos casos previstos em lei. Impostos pela tabela de 2026 (INSS até o teto de R$ 8.475,55 e IR com o redutor da Lei 15.270/2025).</p></div></div>`;
+}
+function fgInsights(){
+  const out = [], pend = salPendente(); if (pend) out.push({p:2.6, icon:'wallet', hue:'orange', t:`Informe o salário reajustado (${ymLabel(pend)})`, m:'Troque a estimativa pelo valor real para o líquido, o 13º e o FGTS ficarem certos.', go:'patrimonio:fgts'});
+  const S0 = fgSaldo(); if (S0.ok && fgCfg().modal === 'aniversario'){ const t = today(), a = fgNextAniv(), dias = CALC.days(t, a); if (dias <= 31) out.push({p:2, icon:'coins', hue:'green', t:`Saque-aniversário em ${fgMesNome(fgCfg().mesAniv)}: ≈ ${brl0(fgProjecao().liquido)}`, m:'Confira no app FGTS e decida onde aplicar o dinheiro quando cair.', go:'patrimonio:fgts'}); }
+  return out;
+}
+document.addEventListener('change', e => { if (e.target && e.target.id === 'fg-file'){ const f = e.target.files[0]; e.target.value = ''; fgImportFile(f).then(() => render()); } });
+
+
 /* ===================== v14: COMEÇAR DO ZERO ===================== */
 const RESET_G = [
   ['lanc', 'Lançamentos', 'receitas, gastos, transferências, faturas e pagamentos, fixos, notificações pendentes e o histórico do patrimônio', ['tx','rec','pend','snap','auditlog'], true],
   ['contas', 'Contas e cartões', 'as contas bancárias e os cartões cadastrados', ['conta','cartao'], false],
   ['inv', 'Investimentos', 'aplicações e o histórico de aportes e resgates', ['inv'], false],
+  ['fgts', 'FGTS e salário', 'extrato do FGTS, histórico de salário e ajustes', ['fgtsmov','salario','fgtscfg'], false],
   ['metas', 'Metas, dívidas e limites', 'metas de economia, dívidas e limites do orçamento', ['meta','divida','bud'], false],
   ['milhas', 'Milhas e pontos', 'programas, movimentos, clubes, bônus, metas e beneficiários', ['prog','pmov','clube','camp','mgoal','benef'], false],
   ['viagens', 'Viagens', 'viagens, gastos, roteiros, orçamentos, monitor de preços, moeda e documentos', ['trip','tcost','tday','orc','cen','oitem','watch','fx','doc'], false],
@@ -4820,7 +5044,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '23.3';
+const APP_VERSION = '23.4';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
@@ -4839,6 +5063,56 @@ async function doUpdate(){
   setTimeout(() => location.reload(), 400);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.key) checkUpdate(false); });
+
+/* ===================== APPLE PAY (app Atalhos › automação "Transação") ===================== */
+// O atalho copia uma linha "CADERNETA|quantia|loja|cartão|AAAA-MM-DD" por compra (vai somando até você importar).
+const AP_SEEN_KEY = 'caderneta.apseen';
+function apParse(text){
+  return String(text || '').split(/\r?\n/).map(l => l.trim()).filter(l => /^CADERNETA\|/i.test(l)).map(l => {
+    const [, q = '', loja = '', cartao = '', quando = ''] = l.split('|').map(s => s.trim());
+    const vm = q.replace(/\s/g, '').match(/(\d{1,3}(?:\.\d{3})*,\d{1,2}|\d+(?:[.,]\d{1,2})?)/); if (!vm) return null;
+    const vs = vm[1], valor = /,\d{1,2}$/.test(vs) ? +vs.replace(/\./g, '').replace(',', '.') : +vs.replace(/,/g, '');
+    if (!(valor > 0)) return null;
+    let data = today(); const dm = quando.match(/(\d{4})-(\d{2})-(\d{2})/) || quando.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    if (dm){ const d = dm[1].length === 4 ? `${dm[1]}-${dm[2]}-${dm[3]}` : `${dm[3]}-${dm[2]}-${dm[1]}`; if (isoOk(d) && d <= addDays(today(), 1)) data = d; }
+    return {linha:l, valor:CALC.r2(valor), loja, cartao, data};
+  }).filter(Boolean);
+}
+const apOnde = nome => { const o = (settings().walletMap || {})[nome]; return o && get(String(o).slice(2)) ? o : ''; };
+async function apImport(){
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch(e){ return formApPaste(); }
+  if (!/CADERNETA\|/i.test(text || '')) return formApPaste(true);
+  apProcess(text);
+}
+function formApPaste(vazio){
+  openSheet({title:'Compras do Apple Pay', fields:[{k:'texto', label:'Cole aqui (toque e segure › Colar)', type:'textarea', full:true}], saveLabel:'Importar',
+    extra:`<p class="note">${vazio ? 'Não achei compras do Apple Pay na área de transferência. Se o atalho já rodou, cole aqui.' : 'O iPhone não deixou ler a área de transferência sozinho. Cole aqui.'} Para configurar o atalho, veja “Ler notificação” › Apple Pay.</p>`,
+    onSave: v => { if (!/CADERNETA\|/i.test(v.texto || '')) return 'Não encontrei nenhuma linha começando com CADERNETA|. Confira o atalho.'; setTimeout(() => apProcess(v.texto), 60); }});
+}
+async function apProcess(text){
+  let seen = []; try { seen = JSON.parse(localStorage.getItem(AP_SEEN_KEY) || '[]'); } catch(e){}
+  const lidas = apParse(text);
+  if (!lidas.length) return toast('Não encontrei compras do Apple Pay no texto');
+  const novos = lidas.filter(x => !seen.includes(x.linha) && !all('pend').some(p => p.apLinha === x.linha) && !all('tx').some(t => t.apLinha === x.linha));
+  if (!novos.length) return toast('Essas compras já foram importadas');
+  const faltam = [...new Set(novos.map(x => x.cartao).filter(c => c && !apOnde(c)))];
+  const finish = async () => {
+    const list = novos.map(x => { const desc = cleanDesc(x.loja) || 'Compra Apple Pay', onde = apOnde(x.cartao) || matchOnde(`${x.cartao} cartao`); return {id:uid('pend'), kind:'pend', tipo:'saida', valor:x.valor, data:x.data, desc, onde, cat:guessCat(desc, 'saida'), texto:`Apple Pay · ${x.cartao}`, origem:'applepay', apLinha:x.linha, criado:Date.now()}; });
+    await putMany(list);
+    try { localStorage.setItem(AP_SEEN_KEY, JSON.stringify([...seen, ...novos.map(x => x.linha)].slice(-300))); } catch(e){}
+    try { await navigator.clipboard.writeText(' '); } catch(e){}
+    UI.tab = 'inicio'; render(); toast(`${list.length} compra(s) do Apple Pay em “Para aprovar”`);
+  };
+  const pergunta = i => {
+    if (i >= faltam.length) return finish();
+    const nome = faltam[i];
+    openSheet({title:'Qual é este cartão?', fields:[{k:'onde', label:`Na Carteira do iPhone ele aparece como “${esc(nome)}”. Na Caderneta ele é o:`, type:'select', options:ondeOpts()}], data:{onde:matchOnde(`${nome} cartao`)}, saveLabel:'Lembrar',
+      extra:'<p class="note">Só pergunto uma vez para cada cartão da Carteira.</p>',
+      onSave: v => { const st = get('settings') || {}; put({...st, id:'settings', kind:'settings', walletMap:{...(st.walletMap || {}), [nome]:v.onde}}); setTimeout(() => pergunta(i + 1), 80); }});
+  };
+  pergunta(0);
+}
 
 /* ===================== COTAÇÕES DA BOLSA (brapi.dev, plano grátis) ===================== */
 // Ações e FIIs com o código no nome (ex.: "PETR4 Petrobras") têm o preço atual buscado sozinho a cada 15 minutos com o app aberto.
@@ -4902,7 +5176,7 @@ function fabAction(){
   if (UI.tab === 'dinheiro'){ if (UI.din === 'contas') return formConta(); if (UI.din === 'cartoes') return formCartao(); if (UI.din === 'orc') return formBud(); return formTx(); }
   if (UI.tab === 'planejar') return formTx();
   if (UI.tab === 'patrimonio' && UI.pat === 'moeda') return formFx();
-  if (UI.tab === 'patrimonio'){ if (UI.pat === 'metas') return formMeta(); if (UI.pat === 'dividas') return formDivida(); return formInv(); }
+  if (UI.tab === 'patrimonio'){ if (UI.pat === 'metas') return formMeta(); if (UI.pat === 'dividas') return formDivida(); if (UI.pat === 'fgts') return formFgtsMov(); return formInv(); }
   if (UI.tab === 'pontos' && UI.mil === 'metas') return formMgoal();
   if (UI.tab === 'pontos' && UI.mil === 'cpf') return formBenef();
   if (UI.tab === 'pontos') return UI.mil === 'vendas' ? formVenda() : UI.mil === 'clubes' ? formClube() : UI.mil === 'camp' ? formCamp() : formPmov();
@@ -4953,7 +5227,7 @@ document.addEventListener('click', async e => {
   if (el.dataset.aporte){ return formAporte(get(el.dataset.aporte)); }
   if (el.dataset.paydiv){ return formPayDivida(get(el.dataset.paydiv)); }
   if (el.dataset.chkdel !== undefined){ e.preventDefault(); const tr = get(UI.tripId); const check = [...(tr.check||[])]; check.splice(+el.dataset.chkdel,1); put({...tr, check}); return; }
-  if (el.dataset.edit){ const it = get(el.dataset.id); if (!it) return; ({tx:formTx, bud:formBud, inv:formInv, prog:formProg, pmov:formPmov, trip:formTrip, tcost:formTcost, conta:formConta, cartao:formCartao, meta:formMeta, divida:formDivida, tday:formAtiv, clube:formClube, orc:formOrc, oitem:formOitem, watch:formWatch, camp:formCamp, fx:formFx, doc:formDoc, mgoal:formMgoal, benef:formBenef})[el.dataset.edit](it); return; }
+  if (el.dataset.edit){ const it = get(el.dataset.id); if (!it) return; ({tx:formTx, bud:formBud, inv:formInv, prog:formProg, pmov:formPmov, trip:formTrip, tcost:formTcost, conta:formConta, cartao:formCartao, meta:formMeta, divida:formDivida, salario:formSal, fgtsmov:formFgtsMov, tday:formAtiv, clube:formClube, orc:formOrc, oitem:formOitem, watch:formWatch, camp:formCamp, fx:formFx, doc:formDoc, mgoal:formMgoal, benef:formBenef})[el.dataset.edit](it); return; }
   if (el.dataset.impall !== undefined){ document.querySelectorAll('[data-impchk]').forEach(c => c.checked = el.dataset.impall === '1'); impCount(); return; }
   if (el.dataset.mil){ UI.mil = el.dataset.mil; render(); return; }
   if (el.dataset.vtab){ UI.vtab = el.dataset.vtab; UI.orcId = null; render(); return; }
@@ -4980,7 +5254,7 @@ document.addEventListener('click', async e => {
   if (a === 'sheet-save'){ const err = SHEET.onSave(readForm(SHEET.fields)); if (typeof err === 'string'){ $('#sheet-err').textContent = err; return; } closeSheet(); return; }
   if (a === 'sheet-del'){ if (el.dataset.confirm){ const fn = SHEET.onDelete; closeSheet(); fn(); toast('Feito'); return; } el.dataset.confirm = '1'; el.textContent = 'Toque de novo para confirmar'; return; }
   if (a === 'mprev' || a === 'mnext'){ UI.month = ym(addMonths(UI.month+'-01', a==='mprev'?-1:1)); render(); return; }
-  const simple = {'add-tx':formTx, 'add-bud':formBud, 'add-inv':formInv, 'add-prog':formProg, 'add-pmov':formPmov, 'transfer':formTransfer, 'add-trip':formTrip, 'add-tcost':formTcost, 'add-conta':formConta, 'add-cartao':formCartao, 'add-meta':formMeta, 'add-divida':formDivida, 'settings':formSettings, 'seed':seed, 'setup-progs':setupProgs, 'export':exportData, 'add-venda':formVenda, 'add-clube':formClube, 'inbox':formInbox, 'add-ativ':formAtiv, 'add-res':() => formTcost(null, true), 'import-bank':formImport, 'sync-export':formSyncExport, 'add-orc':() => formOrc(), 'add-cen':() => formCen(), 'add-watch':() => formWatch(), 'add-camp':() => formCamp()};
+  const simple = {'add-tx':formTx, 'add-bud':formBud, 'add-inv':formInv, 'add-prog':formProg, 'add-pmov':formPmov, 'transfer':formTransfer, 'add-trip':formTrip, 'add-tcost':formTcost, 'add-conta':formConta, 'add-cartao':formCartao, 'add-meta':formMeta, 'add-divida':formDivida, 'add-sal':() => formSal(), 'add-fgtsmov':() => formFgtsMov(), 'fgts-cfg':formFgtsCfg, 'sal-from-fgts':salFromFgts, 'settings':formSettings, 'seed':seed, 'setup-progs':setupProgs, 'export':exportData, 'add-venda':formVenda, 'add-clube':formClube, 'inbox':formInbox, 'add-ativ':formAtiv, 'add-res':() => formTcost(null, true), 'import-bank':formImport, 'sync-export':formSyncExport, 'add-orc':() => formOrc(), 'add-cen':() => formCen(), 'add-watch':() => formWatch(), 'add-camp':() => formCamp()};
   if (a === 'add-oitem') return formOitem(null, el.dataset.cat);
   if (a === 'orc-back'){ UI.orcId = null; UI.vtab = 'orc'; render(); return; }
   if (a === 'orc-sel'){ const cs = all('cen').filter(c => c.orc === UI.orcId); putMany(cs.map(c => ({...c, sel: c.id === UI.cenId}))); toast('Cenário escolhido'); return; }
@@ -4999,6 +5273,7 @@ document.addEventListener('click', async e => {
   if (a === 'app-check'){ closeSheet(); return checkUpdate(true); }
   if (a === 'app-update') return doUpdate();
   if (a === 'quotes') return updateQuotes(true);
+  if (a === 'applepay') return apImport();
   if (a === 'caixa-hoje'){ UI.month = ym(today()); render(); return; }
   if (a === 'reset'){ closeSheet(); return formReset(); }
   if (a === 'reset-meses'){ closeSheet(); return formResetMeses(); }
