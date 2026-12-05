@@ -1142,7 +1142,7 @@ function patInv(){
   const fgc = Object.entries(byInst).filter(([,v]) => v > 250000);
   const byType = {}; invs.forEach(x => byType[x.i.tipo] = (byType[x.i.tipo]||0) + x.r.liq);
   const dist = Object.entries(byType).sort((a,b)=>b[1]-a[1]);
-  const idxTxt = i => i.idx==='manual' ? (+i.qtd && +i.precoAtual ? `${fmtQ(i.qtd)} × ${i.moeda && i.moeda !== 'BRL' ? i.moeda + ' ' : 'R$ '}${fmtQ(i.precoAtual)}` : 'valor informado') + (i.moeda && i.moeda !== 'BRL' ? ` · ${i.moeda}` : '') : i.idx==='poup' ? 'poupança' : pct(i.taxa)+' '+({cdi:'do CDI',ipca:'+ IPCA',selic:'+ Selic',pre:'a.a.'}[i.idx]||'');
+  const idxTxt = i => i.idx==='manual' ? (+i.qtd && +i.precoAtual ? `${fmtQ(i.qtd)} × ${i.moeda && i.moeda !== 'BRL' ? i.moeda + ' ' : 'R$ '}${fmtQ(i.precoAtual)}${isBolsa(i) ? cotHora(i) : ''}` : 'valor informado') + (i.moeda && i.moeda !== 'BRL' ? ` · ${i.moeda}` : '') : i.idx==='poup' ? 'poupança' : pct(i.taxa)+' '+({cdi:'do CDI',ipca:'+ IPCA',selic:'+ Selic',pre:'a.a.'}[i.idx]||'');
   const ganho = sum.lq - sum.ap;
   return `<div class="dash"><div class="col">
     <section class="card hero"><div class="card-head"><span class="label">Investimentos hoje · líquido estimado</span><span class="label">CDI ${pct(s.cdi)}</span></div>
@@ -1151,7 +1151,8 @@ function patInv(){
     </section>
     ${(() => { const L = liqResumo(); return invs.length ? `<div class="stats3"><div class="card stat"><span class="label">Resgatável já</span><b class="pos">${brl0(L.ja)}</b><small>sai em até 1 dia</small></div><div class="card stat"><span class="label">Em até 30 dias</span><b>${brl0(L.curto)}</b><small>D+30, ações</small></div><div class="card stat"><span class="label">Travado</span><b>${brl0(L.travado)}</b><small>até o vencimento</small></div></div>` : ''; })()}
     ${fgc.length ? `<div class="banner warn">${ic('shield')}<span><b>FGC:</b> ${fgc.map(([k,v])=>`${esc(k)} tem ${brl0(v)}`).join('; ')}. A garantia cobre até R$ 250 mil por CPF por instituição.</span></div>` : ''}
-    <section class="card"><div class="card-head"><h3>Aplicações</h3><button class="link" data-act="add-inv">${ic('plus')}Adicionar</button></div>
+    ${QUO_ERR === 'token' ? `<div class="banner warn">${ic('trend')}<span>Para atualizar as cotações de todas as ações e FIIs, crie uma <b>chave grátis em brapi.dev</b> e cole em Ajustes › Chave da brapi.</span></div>` : ''}
+    <section class="card"><div class="card-head"><h3>Aplicações</h3><span class="row" style="gap:12px">${invs.some(x => isBolsa(x.i)) ? `<button class="link" data-act="quotes">${ic('repeat')}Cotações</button>` : ''}<button class="link" data-act="add-inv">${ic('plus')}Adicionar</button></span></div>
     ${invs.length ? `<div class="list">${invs.map(({i,r,f}) => { const dv = i.venc ? CALC.days(t,i.venc) : null, g = r.liq-(+i.aplicado||0); return `<div class="item" role="button" tabindex="0" data-edit="inv" data-id="${i.id}" style="align-items:flex-start">${invTile(i.tipo)}<div class="main"><div class="t">${esc(i.nome)}${i.ex?'<span class="chip ex">exemplo</span>':''}</div><div class="m">${esc(i.tipo)} · ${idxTxt(i)}${i.isento?' · isento de IR':''}${i.custodia||i.inst?' · '+esc(i.custodia||i.inst):''}${TX().filter(x => x.invId === i.id && !x.pago).map(x => ` · <span class="warn-t">${x.invMov === 'aporte' ? '+' : '−'}${brl0(x.valor)} programado ${fmtD(x.data)}</span>`).join('')}${(i.hist||[]).some(h => h.tipo==='provento') ? ' · proventos ' + brl0((i.hist||[]).filter(h => h.tipo==='provento').reduce((a,h)=>a+(+h.v||0),0)) : ''}</div><div class="m"><span class="chip ${invLiq(i).dias <= 1 ? 'good' : invLiq(i).dias <= 30 ? '' : 'warn'}" style="margin-left:0">${esc(invLiq(i).txt)}</span> ${i.venc ? `vence ${fmtD(i.venc)}` : 'sem vencimento'}${dv!==null&&dv>=0&&dv<=60?`<span class="chip warn">${dv} dias</span>`:dv!==null&&dv<0?'<span class="chip">vencido</span>':''}${f?` · no vencimento ≈ <span class="money">${brl0(f.liq)}</span>`:''}</div></div><div class="amt"><div>${brl0(r.liq)}</div><div class="m ${g>=0?'pos':'neg'}">${g>=0?'+':''}${brl0(g)}</div></div></div>`; }).join('')}</div>`
       : emptyBox('trend','green','Cadastre seu primeiro CDB, LCI ou Tesouro para ver quanto já rendeu e quanto vai render até o vencimento.', '<button class="btn pri sm" data-act="add-inv">Adicionar investimento</button>')}
     </section>
@@ -1567,6 +1568,7 @@ function formSettings(){
   const fields = [
     {k:'cdi', label:'CDI ao ano (%)', type:'number', hint:'Usado em CDB, LCI, LCA e Tesouro Selic'},
     {k:'ipca', label:'IPCA projetado ao ano (%)', type:'number', hint:'Para títulos IPCA+'},
+    {k:'brapiToken', label:'Chave da brapi.dev (cotações da bolsa)', hint:'Grátis em brapi.dev. Atualiza sozinho o preço das ações e FIIs'},
     {k:'cotUSD', label:'Cotação do dólar (R$)', type:'number', hint:'Converte investimentos no exterior'}, {k:'cotEUR', label:'Cotação do euro (R$)', type:'number'},
     {k:'catsOut', label:'Categorias de despesa (separe por vírgula)', type:'textarea', full:true},
     {k:'catsIn', label:'Categorias de receita (separe por vírgula)', type:'textarea', full:true},
@@ -1587,7 +1589,7 @@ function formSettings(){
       const parse = s => [...new Set(String(s).split(',').map(x=>x.trim()).filter(Boolean))];
       const out = parse(v.catsOut), inn = parse(v.catsIn);
       if (!out.length || !inn.length) return 'Mantenha ao menos uma categoria de cada tipo.';
-      put({...(get('settings')||{}), id:'settings', kind:'settings', cdi:v.cdi, ipca:+v.ipca||0, cot:{USD:+v.cotUSD||5.5, EUR:+v.cotEUR||6.2}, catsOut:out, catsIn:inn});
+      put({...(get('settings')||{}), id:'settings', kind:'settings', cdi:v.cdi, ipca:+v.ipca||0, brapiToken:String(v.brapiToken||'').trim(), cot:{USD:+v.cotUSD||5.5, EUR:+v.cotEUR||6.2}, catsOut:out, catsIn:inn}); if (String(v.brapiToken||'').trim()){ QUO_LAST = 0; setTimeout(() => updateQuotes(true), 500); }
     }});
 }
 function formChangePass(){
@@ -3734,9 +3736,10 @@ function vMoeda(){
   return `<div class="actions"><button class="btn pri sm" data-act="add-fx">${ic('plus')}Comprar moeda</button></div>` + ms.map(m => {
     const st = fxStats(m), ch = +cot[m] || 0, hoje = st.saldo * (ch || st.avg), res = ch ? st.saldo * (ch - st.avg) : 0, buys = st.buys.slice().sort((a, b) => a.data < b.data ? -1 : 1);
     return `<section class="card"><div class="card-head"><div class="row">${tile('fx','green')}<div><h3>${esc(m)} ${fmtQ(st.saldo)}</h3><span class="label">câmbio médio ${fmtCot(st.avg)}</span></div></div>${ch ? `<div style="text-align:right"><b class="money">${brl(hoje)}</b><div class="small ${res >= 0 ? 'pos' : 'neg'}">${res >= 0 ? '+' : ''}${brl(res)} pela cotação de ${fmtCot(ch)}</div></div>` : ''}</div>
-      ${buys.length >= 2 ? lineSvg(buys.map(f => f.brl / f.qtd), buys.map(f => fmtD(f.data).replace(/ \d{4}$/, '')), {aria:'Câmbio pago em cada compra', h:140, ref:st.avg, refLabel:'médio', color:'var(--h-green)', noZero:true}) : ''}
+      ${buys.filter(f => f.brl > 0).length >= 2 ? lineSvg(buys.filter(f => f.brl > 0).map(f => f.brl / f.qtd), buys.filter(f => f.brl > 0).map(f => fmtD(f.data).replace(/ \d{4}$/, '')), {aria:'Câmbio pago em cada compra', h:140, ref:st.avg, refLabel:'médio', color:'var(--h-green)', noZero:true}) : ''}
       <div class="stats3"><div class="card stat" style="box-shadow:none;background:var(--card-2)"><span class="label">Comprado</span><b>${fmtQ(st.q)}</b><small>${brl0(st.brl)} pagos</small></div><div class="card stat" style="box-shadow:none;background:var(--card-2)"><span class="label">Gasto</span><b>${fmtQ(st.used)}</b><small>em viagens</small></div><div class="card stat" style="box-shadow:none;background:var(--card-2)"><span class="label">Saldo</span><b>${fmtQ(st.saldo)}</b><small>${esc(m)}</small></div></div>
-      <div class="dayhead">Histórico de compras</div><div class="list">${st.buys.map(f => { const ef = f.brl / f.qtd, sp = +f.comercial ? (ef / +f.comercial - 1) * 100 : null; return `<div class="item" role="button" tabindex="0" data-edit="fx" data-id="${f.id}">${tile('plus','green')}<div class="main"><div class="t">${fmtQ(f.qtd)} ${esc(m)}${f.ex ? '<span class="chip ex">exemplo</span>' : ''}</div><div class="m">${f.dataCaiu ? `enviado ${fmtD(f.data)} · caiu ${fmtD(f.dataCaiu)}` : fmtD(f.data)}${f.onde ? ' · ' + esc(f.onde) : ''} · câmbio <b>${fmtCot(ef)}</b>${sp != null ? `<br>comercial ${fmtCot(f.comercial)} · pagou ${brl(f.brl - f.qtd * f.comercial)} a mais` : ''}</div></div><div class="amt">${brl(f.brl)}${sp != null ? `<div><span class="chip" style="background:color-mix(in srgb,var(--h-orange) 14%,transparent);color:var(--h-orange)">${pctTxt(sp)}</span></div>` : ''}</div></div>`; }).join('')}</div>
+      <div class="dayhead">Histórico de compras</div><div class="list">${st.buys.map(f => { if (f.gratis || !(f.brl > 0)) return `<div class="item" role="button" tabindex="0" data-edit="fx" data-id="${f.id}">${tile('gift','green')}<div class="main"><div class="t">${fmtQ(f.qtd)} ${esc(m)}<span class="chip good">pontos</span></div><div class="m">${f.dataCaiu ? `enviado ${fmtD(f.data)} · caiu ${fmtD(f.dataCaiu)}` : fmtD(f.data)}${f.onde ? ' · ' + esc(f.onde) : ''}${+f.pts ? ` · ${(+f.pts).toLocaleString('pt-BR')} pontos` : ''}${+f.comercial ? `<br>valiam ${brl(f.qtd * f.comercial)} no dia` : ''}</div></div><div class="amt">R$ 0,00<div class="m">sem custo</div></div></div>`;
+        const ef = f.brl / f.qtd, sp = +f.comercial ? (ef / +f.comercial - 1) * 100 : null; return `<div class="item" role="button" tabindex="0" data-edit="fx" data-id="${f.id}">${tile('plus','green')}<div class="main"><div class="t">${fmtQ(f.qtd)} ${esc(m)}${f.ex ? '<span class="chip ex">exemplo</span>' : ''}</div><div class="m">${f.dataCaiu ? `enviado ${fmtD(f.data)} · caiu ${fmtD(f.dataCaiu)}` : fmtD(f.data)}${f.onde ? ' · ' + esc(f.onde) : ''} · câmbio <b>${fmtCot(ef)}</b>${sp != null ? `<br>comercial ${fmtCot(f.comercial)} · pagou ${brl(f.brl - f.qtd * f.comercial)} a mais` : ''}</div></div><div class="amt">${brl(f.brl)}${sp != null ? `<div><span class="chip" style="background:color-mix(in srgb,var(--h-orange) 14%,transparent);color:var(--h-orange)">${pctTxt(sp)}</span></div>` : ''}</div></div>`; }).join('')}</div>
       ${st.gastos.length ? `<div class="dayhead">Usado em viagens</div><div class="list">${st.gastos.slice(0, 12).map(c => `<div class="item">${catTile(c.cat)}<div class="main"><div class="t">${esc(c.desc || c.cat)}</div><div class="m">${fmtD(c.data)} · ${esc(get(c.trip)?.destino || '')}</div></div><div class="amt">${esc(m)} ${fmtQ(c.valorMoeda)}<div class="m">${brl(c.valor)}</div></div></div>`).join('')}</div>` : ''}
     </section>`; }).join('') + `<p class="foot" style="margin:0">Câmbio de cada compra = quanto custou em reais (com IOF, spread e tarifas) ÷ quanto recebeu. A cotação comercial é buscada sozinha pela data do envio (AwesomeAPI ou PTAX do Banco Central); a diferença para ela é o que você pagou a mais. O valor de hoje usa a cotação do dia (atualizada sozinha quando há internet, ou a dos Ajustes) e entra no seu patrimônio. Se você também cadastrou essa conta em dólar como investimento, apague um dos dois para não contar duas vezes.</p>`;
 }
@@ -3762,6 +3765,8 @@ const pctTxt = (x, d = 1) => `${x >= 0 ? '+' : ''}${x.toFixed(d).replace('.', ',
 function formFx(f){
   const isNew = !f; f = f || {moeda:'USD', data:today()};
   const fields = [{k:'moeda', label:'Moeda', type:'select', options:FX_MOEDAS}, {k:'qtd', label:'Quanto recebeu (na moeda)', type:'number', hint:'Ex.: 16,40'},
+    {k:'gratis', label:'Ganhei com pontos ou cashback (sem custo em reais)', type:'check', full:true},
+    {k:'pts', label:'Pontos usados (opcional)', type:'number', hint:'Só para o seu controle'},
     {k:'brl', label:'Quanto custou em reais (R$)', type:'number', hint:'O que saiu da sua conta, já com IOF e tarifas'},
     {k:'data', label:'Data do envio', type:'date'}, {k:'dataCaiu', label:'Data que caiu (opcional)', type:'date'},
     {k:'comercial', label:'Cotação comercial do dia', type:'number', hint:'Buscada sozinha pela data do envio. Pode corrigir.'},
@@ -3783,7 +3788,19 @@ function formFx(f){
     onInput: v => {
       if (!SHEET.fxBound){ const el = document.getElementById('f-comercial'); if (el){ SHEET.fxBound = true; el.addEventListener('input', e => { if (e.isTrusted){ manual = true; auto = false; hint(el.value ? 'Cotação digitada por você.' : 'Em branco: a Caderneta busca de novo.'); if (!el.value){ manual = false; lastKey = ''; } } }); } }
       if (isNew || !f.comercial) lookup(v);
-      const el = $('#fx-prev'); if (!el) return; const R = fxCalc(v); if (!R){ el.hidden = true; return; }
+      showF('brl', !v.gratis); showF('pts', !!v.gratis); showF('conta', !v.gratis);
+      const el = $('#fx-prev'); if (!el) return;
+      if (v.gratis){
+        if (!(+v.qtd > 0)){ el.hidden = true; return; }
+        const st = fxStats(v.moeda), nq = st.q - (isNew ? 0 : (f.moeda === v.moeda ? +f.qtd : 0)) + +v.qtd, nb = st.brl - (isNew ? 0 : (f.moeda === v.moeda ? +f.brl : 0)), com = +v.comercial || 0;
+        el.hidden = false;
+        el.innerHTML = `<span class="small muted">Custo em reais</span><div style="font-size:24px;font-weight:700;margin:2px 0 6px">R$ 0,00 <span class="small muted" style="font-weight:500">ganhos com pontos</span></div>`
+          + (com ? `<div class="kv"><span>Quanto valiam no dia (${fmtQ(v.qtd)} × ${fmtCot(com).replace('R$ ', '')})</span><b class="pos">${brl(+v.qtd * com)}</b></div>` : '')
+          + (+v.pts > 0 && com ? `<div class="kv"><span>Cada 1.000 pontos renderam</span><b>${brl(+v.qtd * com / +v.pts * 1000)}</b></div>` : '')
+          + (nq > 0 ? `<div class="kv"><span>Seu câmbio médio depois desta</span><b>${fmtCot(nb / nq)}</b></div>` : '');
+        return;
+      }
+      const R = fxCalc(v); if (!R){ el.hidden = true; return; }
       const st = fxStats(v.moeda), nq = st.q - (isNew ? 0 : (f.moeda === v.moeda ? +f.qtd : 0)) + +v.qtd, nb = st.brl - (isNew ? 0 : (f.moeda === v.moeda ? +f.brl : 0)) + +v.brl;
       el.hidden = false;
       el.innerHTML = `<span class="small muted">Seu câmbio efetivo (com tudo)</span><div style="font-size:24px;font-weight:700;margin:2px 0 6px">${fmtCot(R.ef)} <span class="small muted" style="font-weight:500">por ${esc(v.moeda)}</span></div>`
@@ -3792,14 +3809,16 @@ function formFx(f){
         + (nq > 0 ? `<div class="kv"><span>Seu câmbio médio depois desta</span><b>${fmtCot(nb / nq)}</b></div>` : '');
     },
     onSave: v => {
-      if (!(v.qtd > 0) || !(v.brl > 0)) return 'Informe quanto recebeu e quanto custou em reais.';
+      if (!(v.qtd > 0)) return 'Informe quanto recebeu.';
+      if (!v.gratis && !(v.brl > 0)) return 'Informe quanto custou em reais, ou marque "Ganhei com pontos ou cashback".';
       if (!v.data) return 'Informe a data do envio.';
       if (v.dataCaiu && v.dataCaiu < v.data) return 'A data que caiu precisa ser no dia do envio ou depois.';
-      const tot = CALC.r2(v.brl), item = {...f, moeda:v.moeda, qtd:+v.qtd, brl:tot, comercial:+v.comercial || 0, comAuto: +v.comercial ? auto && !manual : false, data:v.data, dataCaiu:v.dataCaiu || '', onde:v.onde, obs:v.obs, kind:'fx', id:f.id || uid('fx')}, list = [item];
+      if (v.gratis){ v.brl = 0; v.conta = ''; }
+      const tot = CALC.r2(v.brl), item = {...f, moeda:v.moeda, qtd:+v.qtd, brl:tot, gratis:!!v.gratis, pts: v.gratis ? (+v.pts || 0) : 0, comercial:+v.comercial || 0, comAuto: +v.comercial ? auto && !manual : false, data:v.data, dataCaiu:v.dataCaiu || '', onde:v.onde, obs:v.obs, kind:'fx', id:f.id || uid('fx')}, list = [item];
       delete item.cotPaga;
       if (isNew && v.conta){ const tx = {id:uid('tx'), kind:'tx', tipo:'transf', valor:tot, desc:`Compra de ${fmtQ(v.qtd)} ${v.moeda}`, data:v.data, conta:v.conta, contaDest:'', invNome:`${v.moeda} ${v.onde || ''}`.trim(), pago:true, cartao:'', fatura:''}; item.txId = tx.id; list.push(tx); }
       else if (!isNew && f.txId && get(f.txId)){ const tx = get(f.txId); list.push({...tx, valor:tot, data:v.data, desc:`Compra de ${fmtQ(v.qtd)} ${v.moeda}`}); }
-      putMany(list); toast(`Compra registrada: câmbio ${fmtCot(tot / +v.qtd)}`);
+      putMany(list); toast(v.gratis ? `Registrado: ${fmtQ(v.qtd)} ${v.moeda} ganhos com pontos` : `Compra registrada: câmbio ${fmtCot(tot / +v.qtd)}`);
     }});
 }
 // Completa a cotação comercial das compras antigas que não têm (uma vez por sessão).
@@ -4786,7 +4805,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '22';
+const APP_VERSION = '23.1';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
@@ -4806,6 +4825,41 @@ async function doUpdate(){
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.key) checkUpdate(false); });
 
+/* ===================== COTAÇÕES DA BOLSA (brapi.dev, plano grátis) ===================== */
+// Ações e FIIs com o código no nome (ex.: "PETR4 Petrobras") têm o preço atual buscado sozinho a cada 15 minutos com o app aberto.
+const tickerOf = i => { const m = String(i.ticker || i.nome || '').toUpperCase().match(/\b([A-Z]{4}\d{1,2})F?\b/); return m ? m[1] : ''; };
+const isBolsa = i => i.idx === 'manual' && +i.qtd > 0 && (!i.moeda || i.moeda === 'BRL') && !!tickerOf(i);
+let QUO_LAST = 0, QUO_BUSY = false, QUO_ERR = '';
+async function quoteOne(tk, token){
+  const c = new AbortController(), to = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch(`https://brapi.dev/api/quote/${encodeURIComponent(tk)}${token ? '?token=' + encodeURIComponent(token) : ''}`, {signal:c.signal, cache:'no-store'});
+    if (r.status === 401 || r.status === 402 || r.status === 403) throw new Error('token');
+    if (!r.ok) throw new Error('http');
+    const q = ((await r.json()).results || [])[0];
+    return q && +q.regularMarketPrice > 0 ? +q.regularMarketPrice : null;
+  } finally { clearTimeout(to); }
+}
+async function updateQuotes(manual){
+  if (QUO_BUSY || !S.key) return;
+  if (!manual && Date.now() - QUO_LAST < 15 * 60e3) return;
+  const invs = invAtivos().filter(isBolsa);
+  if (!invs.length){ if (manual) toast('Coloque o código da bolsa no nome do investimento (ex.: PETR4 Petrobras)'); return; }
+  QUO_BUSY = true; QUO_LAST = Date.now(); if (manual) toast('Buscando cotações…');
+  const token = String(settings().brapiToken || '').trim(), upd = [], agora = new Date().toISOString(); let falhou = 0, semToken = false;
+  for (const tk of [...new Set(invs.map(tickerOf))]){
+    try {
+      const p = await quoteOne(tk, token); if (!p){ falhou++; continue; }
+      invs.filter(i => tickerOf(i) === tk).forEach(i => { const cur = get(i.id); if (cur) upd.push({...cur, precoAtual:p, cotEm:agora}); });
+    } catch(e){ falhou++; if (e.message === 'token') semToken = true; }
+  }
+  QUO_BUSY = false; QUO_ERR = semToken ? 'token' : falhou && !upd.length ? 'rede' : '';
+  if (upd.length) await putMany(upd);
+  if (manual) toast(upd.length ? `Cotações atualizadas: ${[...new Set(upd.map(tickerOf))].join(', ')}${falhou ? ` (${falhou} sem cotação)` : ''}` : semToken ? 'A brapi.dev pediu a chave grátis: cole em Ajustes' : 'Não consegui buscar agora. Tente de novo em instantes.');
+  if (upd.length || manual || semToken) render();
+}
+const cotHora = i => { if (!i.cotEm) return ''; const d = new Date(i.cotEm), hoje = CALC.iso(d) === today(); return ` · cotação ${hoje ? 'de hoje ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : 'de ' + fmtD(CALC.iso(d))}`; };
+
 /* ===================== RENDER + EVENTOS ===================== */
 function render(){
   renderChrome();
@@ -4823,6 +4877,7 @@ function render(){
   $('#view').innerHTML = {inicio:vInicio, dinheiro:vDinheiro, planejar:vPlanejar, patrimonio:vPatrimonio, pontos:vPontos, viagens:vViagens, investir:() => vInvestir()}[UI.tab]();
   if (UI.newVer && !IN_CLAUDE) $('#view').insertAdjacentHTML('afterbegin', `<div class="banner" style="background:color-mix(in srgb,var(--accent) 14%,var(--card));border-color:transparent">${ic('download')}<span style="flex:1"><b>Nova versão disponível</b> (${esc(UI.newVer)}). Seus dados continuam iguais.</span><button class="btn sm pri" data-act="app-update">Atualizar</button></div>`);
   if (S.key && !UPD_LAST) setTimeout(() => checkUpdate(false), 3000);
+  if (S.key && !QUO_BUSY && Date.now() - QUO_LAST > 15 * 60e3) setTimeout(() => updateQuotes(false), 2000);
   if (document.getElementById('tripmap')) drawMap();
   document.querySelectorAll('#view .seg').forEach(sg => { const on = sg.querySelector('.on'); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = on.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2; });
   if (actId && (actId.startsWith('sim-') || actId.startsWith('calc-') || actId.startsWith('apo-') || actId === 'conc-bank' || actId === 'cart-ap' || actId === 'search' || actId === 'chk-new' || actId.startsWith('iv-'))){ const el = document.getElementById(actId); if (el){ el.focus(); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch(e){} } }
@@ -4928,6 +4983,7 @@ document.addEventListener('click', async e => {
   if (a === 'compra') return formCompra();
   if (a === 'app-check'){ closeSheet(); return checkUpdate(true); }
   if (a === 'app-update') return doUpdate();
+  if (a === 'quotes') return updateQuotes(true);
   if (a === 'caixa-hoje'){ UI.month = ym(today()); render(); return; }
   if (a === 'reset'){ closeSheet(); return formReset(); }
   if (a === 'reset-meses'){ closeSheet(); return formResetMeses(); }
