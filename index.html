@@ -1615,6 +1615,7 @@ function formChangePass(){
 
 /* ===================== MILHAS PRO ===================== */
 const MOV_T = {
+  saldo:['Saldo atual (acertar pelo extrato)', 0, 'edit','green'],
   acumulo:['Acúmulo (cartão, compras)', 1, 'plus','green'],
   compra:['Compra de pontos', 1, 'cart','blue'],
   compra_bonif:['Compra bonificada (loja)', 1, 'bag','pink'],
@@ -2458,7 +2459,8 @@ function formPmov(m){
   const isNew = !m;
   if (!all('prog').length){ toast('Crie um programa primeiro'); formProg(); return; }
   m = m || {data:today(), tipo:'acumulo'};
-  const data = {...m, tipo: movTipo({qtd:1, ...m}), qtdAbs: m.qtd ? Math.abs(m.qtd) : ''};
+  const data = {...m, tipo: movTipo({qtd:1, ...m}), qtdAbs: m.tipo === 'saldo' ? (+m.saldoInf || '') : m.qtd ? Math.abs(m.qtd) : ''};
+  const saldoApp = p => p ? progStats(p, null, m.id).saldo : 0;
   const tipos = Object.entries(MOV_T).filter(([k]) => k !== 'venda' && (!isNew || !k.startsWith('transf'))).map(([k,v]) => [k, v[0]]);
   const fields = [
     {k:'prog', label:'Programa', type:'select', options:progOptions()},
@@ -2476,8 +2478,11 @@ function formPmov(m){
   openSheet({title: isNew?'Movimento de pontos':'Editar movimento', fields, data, onDelete: isNew?null:()=>del(m.id),
     extra:'<div id="pm-prev" class="note" style="margin-top:8px"></div>',
     onInput: v => {
-      const pos = (MOV_T[v.tipo]||[])[1] > 0, bon = v.tipo === 'compra_bonif';
+      const pos = (MOV_T[v.tipo]||[])[1] > 0, bon = v.tipo === 'compra_bonif', sal = v.tipo === 'saldo';
       ['equiv','taxas','passageiros'].forEach(k => showF(k, v.tipo === 'emissao'));
+      const ql = document.getElementById('w-qtdAbs')?.firstChild; if (ql && ql.nodeType === 3) ql.textContent = sal ? 'Saldo que aparece no extrato' : 'Quantidade de pontos';
+      if (sal){ const atual = saldoApp(v.prog), dif = (+v.qtdAbs || 0) - atual, el = $('#pm-prev'); ['desc','cred','custo','venc','loja','valorCompra','ppr'].forEach(k => showF(k, false)); if (el) el.innerHTML = `Hoje a Caderneta mostra <b>${int(atual)}</b> pontos em ${esc(get(v.prog)?.nome || '')}.` + (v.qtdAbs !== '' && +v.qtdAbs >= 0 ? (dif === 0 ? ' Já está igual ao extrato.' : ` Vai ajustar <b>${dif > 0 ? '+' : '−'}${int(Math.abs(dif))}</b> para ficar com ${int(+v.qtdAbs)}.`) : ' Digite o saldo do extrato.'); return; }
+      showF('desc', true);
       showF('custo', pos && !bon); showF('venc', pos); showF('cred', pos); ['loja','valorCompra','ppr'].forEach(k => showF(k, bon));
       const q = $('#f-qtdAbs'); if (bon && q && +v.valorCompra > 0 && +v.ppr > 0 && (!q.value || q.dataset.auto)){ q.value = Math.round(v.valorCompra * v.ppr); q.dataset.auto = '1'; v.qtdAbs = +q.value; }
       const venc = $('#f-venc'), p = get(v.prog);
@@ -2485,6 +2490,13 @@ function formPmov(m){
       const el = $('#pm-prev'); if (el) el.textContent = bon && +v.qtdAbs > 0 ? `${int(v.qtdAbs)} pontos${v.cred && v.cred > today() ? ` ficam pendentes até ${fmtD(v.cred)}` : ''}.` : pos && +v.custo > 0 && +v.qtdAbs > 0 ? `Custo desta entrada: ${brl(v.custo/(v.qtdAbs/1000))} por milheiro.` : '';
     },
     onSave: v => {
+      if (v.tipo === 'saldo'){
+        if (v.qtdAbs === '' || !(+v.qtdAbs >= 0)) return 'Informe o saldo que aparece no extrato.';
+        const dif = Math.round(+v.qtdAbs - saldoApp(v.prog));
+        if (!dif && !m.id){ toast('O saldo já está igual ao extrato'); return; }
+        put({...m, id:m.id || uid('pm'), kind:'pmov', prog:v.prog, tipo:'saldo', qtd:dif, saldoInf:Math.round(+v.qtdAbs), data:v.data, desc:'Saldo acertado com o extrato', venc:'', custo:0, cred:'', loja:'', valorCompra:0, ppr:0, equiv:0, taxas:0, passageiros:''});
+        toast(`${get(v.prog)?.nome || 'Programa'}: saldo agora é ${int(+v.qtdAbs)}`); return;
+      }
       if (!(v.qtdAbs > 0)) return 'Informe a quantidade.';
       const sign = (MOV_T[v.tipo]||[0,1])[1], bon = v.tipo === 'compra_bonif';
       if (sign < 0){ const st = progStats(v.prog, null, m.id); if (v.qtdAbs > st.saldo) return `Saldo insuficiente em ${get(v.prog)?.nome} (${int(st.saldo)}).`; }
@@ -4808,7 +4820,7 @@ function dinCaixa(){
 
 
 /* ===================== v18.1: ATUALIZAR O APP ===================== */
-const APP_VERSION = '23.2';
+const APP_VERSION = '23.3';
 let UPD_LAST = 0;
 async function checkUpdate(manual){
   if (IN_CLAUDE){ if (manual) toast('Aqui no Claude a Caderneta já abre sempre na versão mais nova'); return; }
